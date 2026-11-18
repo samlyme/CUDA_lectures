@@ -1,0 +1,57 @@
+\documentclass[12pt]{article}
+\usepackage[letterpaper]{geometry}
+\usepackage{times}
+\usepackage{setspace}
+\doublespacing
+
+\geometry{top=1.0in, bottom=1.0in, left=1.0in, right=1.0in}
+
+\begin{document}
+
+\begin{titlepage}
+  \begin{center}
+    \vspace*{1cm}
+
+    \textbf{The Systems behind modern AI}
+
+    \vspace{0.5cm}
+    Why and How Hardware Designed for 3D Graphics Powers Modern AI
+
+    \vspace{1.5cm}
+
+    \textbf{Sam Ly}
+
+    nghialy@cpp.edu
+
+    \vfill
+
+    Undergraduate Seminar
+    \vspace{0.8cm}
+
+    Computer Science\\
+    Cal Poly Pomona\\
+    Fall 2026
+  \end{center}
+\end{titlepage}
+
+\begin{abstract}
+  \input{abstract.txt}
+\end{abstract}
+
+\section{Introduction}
+\subsection{Neural Networks and Matrix Multiplication}
+\subsection{History of the GPU}
+
+\section{Main Content}
+\subsection{Naive SGEMM Kernel}
+\subsection{Tiled SGEMM Kernel}
+\subsection{Roofline Model}
+\subsection{Final Block Tiled Kernel}
+\subsection{Other Optimizations}
+
+\section{Conclusion}
+\subsection{Alternative Architectures}
+
+\section{References}
+
+\end{document}
