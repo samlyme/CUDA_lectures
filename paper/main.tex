@@ -39,10 +39,67 @@
 \end{abstract}
 
 \section{Introduction}
-\subsection{Neural Networks and Matrix Multiplication}
-\subsection{History of the GPU}
+% Why ML?
+% Why NN?
+% Why scale?
+% How does a MATMUL represent the computation needed for a basic FFN?
+
+% At this point, we have established the importance of the MATMUL, we can
+% focus on explaining the properties of computing a MATMUL.
+% Need to introduce the idea of parallelism.
+Suppose we have two $n \times n$ matrices $A$, $B$ and we compute the
+matrix multiple $C = AB$. The resulting matrix $C$ is also $n \times n$.
+Notice that each element in $C$ requires $\sim n$ floating point operations.
+Since we have $n\times n$ output elements, which each require $\sim n$ operations,
+the overall time complexity of matrix multiplication is $\mathcal{O}(n^3)$
+where $n$ is the matrix size. This renders the multiplication of large matrices
+infeasible on CPUs. However, the algorithm behind matrix multiplication
+is not particularly complex, as opposed to something like a graph traversal or
+sorting algorithm. There is no data-dependent control flow, and the iteration
+count is fixed and can be known ahead of time. CPUs devote much of their
+effort and chip area into minimizing latency on logically complex tasks via optimizations
+such as branch prediction and out of order execution, which have little effect on a
+``dumb'' task like matrix multiplication. Furthermore, the elements of $C$ can be
+computed independently from each other, ie. in \textbf{parallel}, a property that
+single-threaded CPUs fail to leverage. Matrix multiplication is difficult because
+of the sheer volume of operations, not the logical complexity of operations.
+
+We will see that GPUs can effectively leverage both the simple control flow and
+the parallel nature of the matrix multiplication operation in order to execute it
+efficiently. To understand how, we must first analyze the task GPUs were initially
+designed for: graphics processing.  Graphics processing requires calculating the
+values for millions of pixels on a screen, a task that mostly requires some
+arithmetic operations. Furthermore, the value of each pixel is mostly independent
+from the values of other pixels on screen. Notice that graphics processing is
+difficult for the same reason matrix multiplication is difficult: the sheer
+volume of simple operations. This suggests that matrix multiplication and
+graphics rendering are in a similar class of problem, and that hardware designed
+for the latter \emph{should} also be well-equipped to tackle the former.
+
+Initially, GPUs were specialized, with graphics primitives baked into the
+hardware, making general purpose computations difficult. Despite this, our
+hypothesis was confirmed in 2004 by Brook, a project allows for running general
+programs on GPUs. Importantly, this project demonstrated that GPUs can outperform
+CPUs on linear algebra operations. Furthermore, this project represents a demand
+for general purpose parallel processing. This demand was one of the key factors
+that lead to the a complete redesign of GPU architecture. In 2006, NVIDIA released
+the G80 architecture, stripping out the graphics-specific chips in favor of a
+pool of \textbf{Streaming Multiprocessors} (SMs), which could perform general
+arithmetic operations in parallel. The following year, they released the
+\textbf{Compute Unified Device Architecture} (CUDA) platform, exposing large
+scale parallel processing to developers. These two innovations form the heart
+of our discussion.
 
 \section{Main Content}
+% At this point, the reader should know about MATMUL, parallelism, and purpose of GPUs.
+
+Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
+GPU is known as the \textbf{device}. The host manages top level logic, such as
+resource and memory management, while the device is responsible for the useful
+numerical processing. We make use of the device by launching \textbf{CUDA kernels},
+which run in parallel on many \textbf{threads} on the device. The number of threads
+the device allocates is configured by the host when the kernel is launched.
+
 \subsection{Naive SGEMM Kernel}
 \subsection{Tiled SGEMM Kernel}
 \subsection{Roofline Model}
