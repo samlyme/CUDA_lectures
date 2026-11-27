@@ -92,13 +92,30 @@ of our discussion.
 
 \section{Main Content}
 % At this point, the reader should know about MATMUL, parallelism, and purpose of GPUs.
+First, we will establish a useful mental model of the GPU, as well as a basic
+understanding of the CUDA programming model. Our GPU is composed of many SMs,
+each of which has many \textbf{CUDA Cores} that perform arithmetic operations.
+The CUDA Cores execute the same instruction in parallel on different data. Our
+GPU also has its own memory hierarchy, independent of the the CPU's memory
+hierarchy. At the bottom, we have \textbf{Device Memory} (DRAM), which all SMs
+have access to. Because of this, DRAM is also known as \textbf{Global Memory}.
+Within each SM, we have a \textbf{L1 Cache}, which is shared amongst the CUDA
+Cores. Because of this, we also refer to this cache as \textbf{Shared Memory} (SMEM).
+The CUDA Cores of one SM can not access the L1 Cache of another SM. Unlike the
+L1 Cache of a CPU, we have programmatic access to this L1 Cache. Efficient
+utilization of this Cache is crucial for performance.
 
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
 GPU is known as the \textbf{device}. The host manages top level logic, such as
 resource and memory management, while the device is responsible for the useful
 numerical processing. We make use of the device by launching \textbf{CUDA kernels},
 which run in parallel on many \textbf{threads} on the device. The number of threads
-the device allocates is configured by the host when the kernel is launched.
+the device allocates is configured by the host when the kernel is launched. Threads
+are grouped into \textbf{blocks}, and blocks are grouped into a \textbf{grid}.
+Thus, we configure the number of threads by defining a \textbf{block size} and a
+\textbf{grid size}. This hierarchy is necessary as it relates closely to how the
+device schedules execution, and we will see in the next section how these seemingly
+arbitrary parameters can impact performance.
 
 \subsection{Naive SGEMM Kernel}
 \subsection{Tiled SGEMM Kernel}
