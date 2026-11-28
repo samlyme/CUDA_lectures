@@ -122,7 +122,7 @@ L1 Cache of a CPU, we have programmatic access to this L1 Cache. SMEM is roughly
 an order of magnitude faster than DRAM, so efficient utilization of this
 cache is crucial for performance.
 
-\subsection{The CUDA Programming Model}
+\subsection{The CUDA Programming Model and the Naive SGEMM Kernel}
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
 GPU is known as the \textbf{device}. The host manages top level logic, such as
 resource and memory management, while the device is responsible for the useful
@@ -135,14 +135,62 @@ Thus, we configure the number of threads by defining a \textbf{block size} and a
 device schedules execution, and we will see in the next section how these seemingly
 arbitrary parameters can impact performance.
 
-\subsection{Naive SGEMM Kernel}
+% TODO: Flesh this out
+We can naturally map one thread to each output element.
+
+Interestingly, varying the \textbf{block size} significantly impacts performance.
+Specifically the maximum block size of $32 \times 32$ has the lowest
+measured latency. Upon profiling, we see that increasing block size also increases
+L1 Cache hit rate. % TODO: Clarify L1 Cache as hardware controlled and SMEM as programmer controlled.
+
 \subsection{Tiled SGEMM Kernel}
+We can explicitly load data into SMEM (same hardware as L1 Cache), and essentially
+guarantee a $100\%$ cache hit rate.
+
 \subsection{Roofline Model}
+% TODO: introduce throughput as a performance metric much sooner if possible
+Introduce the ideal of hardware utilization, showing why latency isn't enough.
+Introduce throughput and arithmetic intensity. Intuitively explain how they
+are related and can help us reason about hardware performance.
+
 \subsection{Final Block Tiled Kernel}
+Show how general block tiling can be used to increase arithmetic intensity.
 \subsection{Other Optimizations}
+Memory coalescing: we have been implicitly doing that. ``Transpose'' x and y
+from the naive kernel as an experiment.
+
+Double Buffering: Loading and using memory asynchronously
+
+SMEM Bank conflicts: Similar idea to memory coalescing, but at the SMEM level.
+
+Occupancy: we ignored circumvented explicit occupancy optimization by just doing
+more experiments.
+
+Vectorized operations:
+
+Warp tiling: using a register cache from SMEM.
+
+Kernel Fusion: removing unnecessary DRAM accesses between operations.
+
+\subsection{Alternative Programming Models and DSLs}
+CUTLASS
+
+Triton
 
 \section{Conclusion}
+We walked through a series of optimizations for the matrix multiplication
+operation. We found that data movement is the actual bottleneck.
+
+Hardware continues to evolve (tensor cores, etc.)
+
 \subsection{Alternative Architectures}
+Further specializing into AI workloads, we get:
+\begin{enumerate}
+  \item TPUs
+  \item NPUs
+  \item Etched SOHU
+  \item Cerebras WSE
+\end{enumerate}
 
 \section{References}
 
