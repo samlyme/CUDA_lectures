@@ -47,8 +47,41 @@
 % At this point, we have established the importance of the MATMUL, we can
 % focus on explaining the properties of computing a MATMUL.
 % Need to introduce the idea of parallelism.
-Suppose we have two $n \times n$ matrices $A$, $B$ and we compute the
-matrix multiple $C = AB$. The resulting matrix $C$ is also $n \times n$.
+Modern artificial intelligence is largely built from neural networks: models
+that transform numerical inputs through a sequence of learned layers. Although
+these models can exhibit remarkably complex behavior, the computation inside an
+individual layer is often quite regular. In a fully connected layer, for example,
+an input vector $x$ is transformed using a learned weight matrix $W$ to produce
+$y = Wx + b$. Processing many inputs together turns this matrix--vector product
+into a matrix--matrix product. Other common operations, including convolutions
+and attention, can likewise be expressed in terms of matrix multiplication or
+closely related tensor operations.
+
+Matrix multiplication is important not because a model performs it once, but
+because it performs variants of it repeatedly. During inference, matrix products
+appear throughout every layer for every input processed. Training requires still
+more of them: the forward pass computes the model's predictions, while the
+backward pass uses additional matrix multiplications to compute the gradients
+used to update the model's weights. As models gain more parameters, process larger
+batches, and operate on longer sequences, the dimensions and number of these
+multiplications grow as well.
+
+This repetition makes matrix multiplication a central performance bottleneck and,
+at the same time, a valuable target for optimization. Even a modest improvement
+to an operation that occupies a large fraction of a workload can reduce the time,
+energy, and hardware required to train or serve a model. Faster matrix
+multiplication can therefore make experimentation cheaper, improve inference
+throughput, and allow larger models or inputs to fit within a fixed computing
+budget. For modern AI systems, its implementation is not merely a low-level
+detail; it helps determine what is practical to build and deploy.
+
+The importance of the operation does not mean that it is inherently complicated.
+Rather, its challenge comes from applying a small, regular computation at an
+enormous scale. This distinction is what makes matrix multiplication especially
+well suited to parallel hardware, but it also means that performance depends on
+how well an implementation maps that regular work onto the processor. To make
+these properties concrete, suppose we have two $n \times n$ matrices $A$, $B$
+and compute the matrix product $C = AB$. The resulting matrix $C$ is also $n \times n$.
 Notice that each element in $C$ requires $\sim n$ floating point operations.
 Since we have $n\times n$ output elements, which each require $\sim n$ operations,
 the overall time complexity of matrix multiplication is $\mathcal{O}(n^3)$
