@@ -39,49 +39,34 @@
 \end{abstract}
 
 \section{Introduction}
-% Why ML?
-% Why NN?
-% Why scale?
-% How does a MATMUL represent the computation needed for a basic FFN?
 
-% At this point, we have established the importance of the MATMUL, we can
-% focus on explaining the properties of computing a MATMUL.
-% Need to introduce the idea of parallelism.
-Modern artificial intelligence is largely built from neural networks: models
-that transform numerical inputs through a sequence of learned layers. Although
-these models can exhibit remarkably complex behavior, the computation inside an
-individual layer is often quite regular. In a fully connected layer, for example,
-an input vector $x$ is transformed using a learned weight matrix $W$ to produce
-$y = Wx + b$. Processing many inputs together turns this matrix--vector product
-into a matrix--matrix product. Other common operations, including convolutions
-and attention, can likewise be expressed in terms of matrix multiplication or
-closely related tensor operations.
+\subsection{Machine Learning and Neural Networks}
+A certain class of problems are impractical for traditional computer programs.
+Problems like image recognition, speech transcription, and recently language
+modeling are intractable via traditional software. Instead, we have turned to
+\textbf{machine learning} to derive learned solutions from a large dataset.
+Rather than finding an explicit solution, we construct a function that
+maps data from the input space into a target distribution, and parameterize it
+with a set of \textbf{weights}. This function is also known as a \textbf{model}.
+We selectively tune the model's weights so that its output matches our dataset
+in a process called \textbf{training}. For example, a language model receives a
+sequence of \emph{words} as input, and outputs a probability distribution over
+the next possible word.
 
-Matrix multiplication is important not because a model performs it once, but
-because it performs variants of it repeatedly. During inference, matrix products
-appear throughout every layer for every input processed. Training requires still
-more of them: the forward pass computes the model's predictions, while the
-backward pass uses additional matrix multiplications to compute the gradients
-used to update the model's weights. As models gain more parameters, process larger
-batches, and operate on longer sequences, the dimensions and number of these
-multiplications grow as well.
+\textbf{Neural networks} are the de facto method of constructing these models,
+and rely on the matrix multiplication operation. The \textbf{feed forward network}
+(FFN), is a common type of neural network, and is composed of many \textbf{layers}.
+A single layer is composed of a \textbf{linear transformation} and a \textbf{nonlinearity}.
+% TODO: fix this lol
+As it turns out, the linear transformations, which lies at the heart of neural
+networks, can be expressed as a matrix multiplication. Therefore, by optimizing
+the matrix multiplication operation, we also optimizing neural network execution.
 
-This repetition makes matrix multiplication a central performance bottleneck and,
-at the same time, a valuable target for optimization. Even a modest improvement
-to an operation that occupies a large fraction of a workload can reduce the time,
-energy, and hardware required to train or serve a model. Faster matrix
-multiplication can therefore make experimentation cheaper, improve inference
-throughput, and allow larger models or inputs to fit within a fixed computing
-budget. For modern AI systems, its implementation is not merely a low-level
-detail; it helps determine what is practical to build and deploy.
-
-The importance of the operation does not mean that it is inherently complicated.
-Rather, its challenge comes from applying a small, regular computation at an
-enormous scale. This distinction is what makes matrix multiplication especially
-well suited to parallel hardware, but it also means that performance depends on
-how well an implementation maps that regular work onto the processor. To make
-these properties concrete, suppose we have two $n \times n$ matrices $A$, $B$
-and compute the matrix product $C = AB$. The resulting matrix $C$ is also $n \times n$.
+\section{Main Content}
+% TODO: Introduce the idea of "data parallelism"
+\subsection{The Matrix Multiplication Operation}
+Suppose we have two $n \times n$ matrices $A$, $B$ and we compute the
+matrix multiple $C = AB$. The resulting matrix $C$ is also $n \times n$.
 Notice that each element in $C$ requires $\sim n$ floating point operations.
 Since we have $n\times n$ output elements, which each require $\sim n$ operations,
 the overall time complexity of matrix multiplication is $\mathcal{O}(n^3)$
@@ -94,8 +79,7 @@ effort and chip area into minimizing latency on logically complex tasks via opti
 such as branch prediction and out of order execution, which have little effect on a
 ``dumb'' task like matrix multiplication. Furthermore, the elements of $C$ can be
 computed independently from each other, ie. in \textbf{parallel}, a property that
-single-threaded CPUs fail to leverage. Matrix multiplication is difficult because
-of the sheer volume of operations, not the logical complexity of operations.
+single-threaded CPUs fail to leverage.
 
 We will see that GPUs can effectively leverage both the simple control flow and
 the parallel nature of the matrix multiplication operation in order to execute it
@@ -109,24 +93,23 @@ volume of simple operations. This suggests that matrix multiplication and
 graphics rendering are in a similar class of problem, and that hardware designed
 for the latter \emph{should} also be well-equipped to tackle the former.
 
+\subsection{The GPU}
+
 Initially, GPUs were specialized, with graphics primitives baked into the
-hardware, making general purpose computations difficult. Despite this, our
-hypothesis was confirmed in 2004 by Brook, a project allows for running general
+hardware, making general purpose computations difficult. Despite this, in 2004,
+Brook and Colleagues created a project that allows for running general
 programs on GPUs. Importantly, this project demonstrated that GPUs can outperform
-CPUs on linear algebra operations. Furthermore, this project represents a demand
+CPUs on linear algebra operations at scale. Furthermore, this project represents a demand
 for general purpose parallel processing. This demand was one of the key factors
 that lead to the a complete redesign of GPU architecture. In 2006, NVIDIA released
 the G80 architecture, stripping out the graphics-specific chips in favor of a
-pool of \textbf{Streaming Multiprocessors} (SMs), which could perform general
+unified pool of \textbf{Streaming Multiprocessors} (SMs), which could perform general
 arithmetic operations in parallel. The following year, they released the
 \textbf{Compute Unified Device Architecture} (CUDA) platform, exposing large
 scale parallel processing to developers. These two innovations form the heart
 of our discussion.
 
-\section{Main Content}
-% At this point, the reader should know about MATMUL, parallelism, and purpose of GPUs.
-First, we will establish a useful mental model of the GPU, as well as a basic
-understanding of the CUDA programming model. Our GPU is composed of many SMs,
+A useful mental model goes as such: our GPU is composed of many SMs,
 each of which has many \textbf{CUDA Cores} that perform arithmetic operations.
 The CUDA Cores execute the same instruction in parallel on different data. Our
 GPU also has its own memory hierarchy, independent of the the CPU's memory
@@ -135,9 +118,11 @@ have access to. Because of this, DRAM is also known as \textbf{Global Memory}.
 Within each SM, we have a \textbf{L1 Cache}, which is shared amongst the CUDA
 Cores. Because of this, we also refer to this cache as \textbf{Shared Memory} (SMEM).
 The CUDA Cores of one SM can not access the L1 Cache of another SM. Unlike the
-L1 Cache of a CPU, we have programmatic access to this L1 Cache. Efficient
-utilization of this Cache is crucial for performance.
+L1 Cache of a CPU, we have programmatic access to this L1 Cache. SMEM is roughly
+an order of magnitude faster than DRAM, so efficient utilization of this
+cache is crucial for performance.
 
+\subsection{The CUDA Programming Model}
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
 GPU is known as the \textbf{device}. The host manages top level logic, such as
 resource and memory management, while the device is responsible for the useful
