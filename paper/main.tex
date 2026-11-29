@@ -2,6 +2,8 @@
 \usepackage[letterpaper]{geometry}
 \usepackage{times}
 \usepackage{setspace}
+\usepackage{graphicx}
+\graphicspath{{../assets/images/}}
 \doublespacing
 
 \geometry{top=1.0in, bottom=1.0in, left=1.0in, right=1.0in}
@@ -123,6 +125,15 @@ Within each SM, we have a \textbf{programmable L1 Cache}, which is shared
 amongst the CUDA Cores. Because of this, we also refer to this cache as
 \textbf{Shared Memory} (SMEM). SMEM is roughly an order of magnitude faster than
 DRAM, so efficient utilization of this cache is crucial for performance.
+
+\clearpage
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{ArchCPUGPUcores.png}
+  \caption{A simplified comparison of CPU and GPU architectures. GPUs devote
+    more chip area to arithmetic cores and less to caches and control logic.}
+  \label{fig:cpu-gpu-architecture}
+\end{figure}
 
 \subsection{The CUDA Programming Model and the Naive SGEMM Kernel}
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
