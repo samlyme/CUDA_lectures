@@ -193,8 +193,28 @@ likelihood of a cache hits.
 
 \subsection{Tiled SGEMM Kernel}
 Recall that the L1 Cache and SMEM are the same hardware, and that we have programmatic
-access. \textbf{Tiling} is an optimization where we explicitly load \emph{tiles}
-from $A$ and $B$ into SMEM before computing partial sums.
+access. \textbf{Tiling} is an optimization where we partition the necessary data
+from $A$ and $B$ for each block into \emph{tiles} that we sequentially work on.
+We explicitly load \emph{tile} from $A$ and $B$ into SMEM, then computing a
+partial sum, and lastly advancing to the next tile. This essentially guarantees
+a $100\%$ cache hit rate.
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[c]{0.54\linewidth}
+    \centering
+    \includegraphics[width=0.48\linewidth]{tiled_steps/0_load_smem.png}\hfill
+    \includegraphics[width=0.48\linewidth]{tiled_steps/0_partial_sum.png}\\[0.5em]
+    \includegraphics[width=0.48\linewidth]{tiled_steps/0_advance_tile.png}\hfill
+    \includegraphics[width=0.48\linewidth]{tiled_steps/2_repeat_0.png}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.42\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{generated/cpu_naive_tiled_latency.png}
+  \end{minipage}
+  \caption{The tiled SGEMM steps (left) and the resulting benchmark comparison
+    with the naive kernel (right).}
+  \label{fig:tiled-kernel-steps-benchmark}
+\end{figure}
 
 \subsection{Roofline Model}
 % TODO: introduce throughput as a performance metric much sooner if possible
