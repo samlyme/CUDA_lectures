@@ -126,15 +126,26 @@ amongst the CUDA Cores. Because of this, we also refer to this cache as
 \textbf{Shared Memory} (SMEM). SMEM is roughly an order of magnitude faster than
 DRAM, so efficient utilization of this cache is crucial for performance.
 
-\clearpage
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=.8\linewidth]{ArchCPUGPUcores.png}
-  \caption{A simplified comparison of CPU and GPU architectures. GPUs devote
-    more chip area to arithmetic cores and less to caches and control logic.}
+  \caption{A simplified comparison of CPU and GPU architectures. Notice that
+    each CPU core has a dedicated control unit, while one control unit is responsible
+  for many GPU Cores.}
   \label{fig:cpu-gpu-architecture}
 \end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{basic_gpu_model.png}
+  \caption{
+    A simplified diagram of GPU architecture and memory hierarchy. We
+    have many SMs, each with many CUDA Cores and a SMEM cache, and a large but slow
+    DRAM.
+  }
+  \label{fig:gpu-architecture}
+\end{figure}
 
+\pagebreak
 \subsection{The CUDA Programming Model and the Naive SGEMM Kernel}
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
 GPU is known as the \textbf{device}. The host manages top level logic, such as
