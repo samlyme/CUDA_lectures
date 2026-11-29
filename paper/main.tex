@@ -163,13 +163,14 @@ of work it is responsible for.
 Recall that the SGEMM operation performs essentially the same dot product operation
 on each of the output elements of $C$. So, we can naturally map one CUDA thread to
 each output element. Each thread then iterates through the $K$ dimension to compute
-the corresponding dot product. An implementation [refer to implementation].
+the corresponding dot product. % TODO: Refer to implementation
 Interestingly, varying the \textbf{block size} significantly impacts performance.
-Specifically the maximum block size of $32 \times 32$ has the lowest
-measured latency. Upon profiling, we see that increasing block size also increases
-L1 Cache hit rate.
+Upon profiling, we see that increasing block size also increases L1 Cache hit rate.
+This is because \textbf{blocks are scheduled to SMs}, and nearby output elements
+require similar elements from $A$ and $B$. Thus, larger block sizes increase the
+likelihood of a cache hits.
 
-\begin{figure}[!b]
+\begin{figure}[hb]
   \centering
   \begin{minipage}[c]{0.52\linewidth}
     \centering
@@ -185,6 +186,9 @@ L1 Cache hit rate.
       $32\times32$ & 94.98\%
     \end{tabular}
   \end{minipage}
+  \caption{A plot of measured latencies for the naive kernel with varying block sizes, along
+  with a table for their profiled cache hit rate.}
+  \label{fig:naive-block-sizes}
 \end{figure}
 
 \subsection{Tiled SGEMM Kernel}
