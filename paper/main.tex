@@ -192,8 +192,9 @@ likelihood of a cache hits.
 \end{figure}
 
 \subsection{Tiled SGEMM Kernel}
-We can explicitly load data into SMEM (same hardware as L1 Cache), and essentially
-guarantee a $100\%$ cache hit rate.
+Recall that the L1 Cache and SMEM are the same hardware, and that we have programmatic
+access. \textbf{Tiling} is an optimization where we explicitly load \emph{tiles}
+from $A$ and $B$ into SMEM before computing partial sums.
 
 \subsection{Roofline Model}
 % TODO: introduce throughput as a performance metric much sooner if possible
