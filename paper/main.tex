@@ -41,9 +41,8 @@
 \section{Introduction}
 
 \subsection{Machine Learning and Neural Networks}
-A certain class of problems are impractical for traditional computer programs.
 Problems like image recognition, speech transcription, and recently language
-modeling are intractable via traditional software. Instead, we have turned to
+modeling are impractical with traditional software. Instead, we have turned to
 \textbf{machine learning} to derive learned solutions from a large dataset.
 Rather than finding an explicit solution, we construct a function that
 maps data from the input space into a target distribution, and parameterize it
@@ -67,8 +66,8 @@ the matrix multiplication operation, we also optimizing neural network execution
 \subsection{The Matrix Multiplication Operation}
 Suppose we have two $n \times n$ matrices $A$, $B$ and we compute the
 matrix multiple $C = AB$. The resulting matrix $C$ is also $n \times n$.
-Notice that each element in $C$ requires $\sim n$ floating point operations.
-Since we have $n\times n$ output elements, which each require $\sim n$ operations,
+Notice that each element in $C$ requires $2n$ floating point operations.
+Since we have $n\times n$ output elements, which each require $2n$ operations,
 the overall time complexity of matrix multiplication is $\mathcal{O}(n^3)$
 where $n$ is the matrix size. This renders the multiplication of large matrices
 infeasible on CPUs. However, the algorithm behind matrix multiplication
@@ -78,11 +77,11 @@ count is fixed and can be known ahead of time. CPUs devote much of their
 effort and chip area into minimizing latency on logically complex tasks via optimizations
 such as branch prediction and out of order execution, which have little effect on a
 ``dumb'' task like matrix multiplication. Furthermore, the elements of $C$ can be
-computed independently from each other, ie. in \textbf{parallel}, a property that
-single-threaded CPUs fail to leverage.
+computed independently from each other with a similar procedure. That is, they
+are \textbf{data parallel}, a property that CPUs fail to leverage.
 
 We will see that GPUs can effectively leverage both the simple control flow and
-the parallel nature of the matrix multiplication operation in order to execute it
+the data parallelism of the matrix multiplication operation in order to execute it
 efficiently. To understand how, we must first analyze the task GPUs were initially
 designed for: graphics processing.  Graphics processing requires calculating the
 values for millions of pixels on a screen, a task that mostly requires some
@@ -95,9 +94,9 @@ for the latter \emph{should} also be well-equipped to tackle the former.
 
 \subsection{The GPU}
 
-Initially, GPUs were specialized, with graphics primitives baked into the
-hardware, making general purpose computations difficult. Despite this, in 2004,
-Brook and Colleagues created a project that allows for running general
+Initially, GPUs were specialized with graphics primitives baked into the
+hardware, making general purpose computations like matrix multiplication difficult.
+Despite this, in 2004, Brook and Colleagues created a project that allows for running general
 programs on GPUs. Importantly, this project demonstrated that GPUs can outperform
 CPUs on linear algebra operations at scale. Furthermore, this project represents a demand
 for general purpose parallel processing. This demand was one of the key factors
@@ -106,21 +105,24 @@ the G80 architecture, stripping out the graphics-specific chips in favor of a
 unified pool of \textbf{Streaming Multiprocessors} (SMs), which could perform general
 arithmetic operations in parallel. The following year, they released the
 \textbf{Compute Unified Device Architecture} (CUDA) platform, exposing large
-scale parallel processing to developers. These two innovations form the heart
-of our discussion.
+scale parallel processing to developers. Since then, further iterations have
+shown a clear trend of prioritizing general parallel processing, and even
+AI-specific workloads, over strict graphics processing.
 
-A useful mental model goes as such: our GPU is composed of many SMs,
+Although these iterations have significant performance impacts, we will limit
+the scope of this discussion to focused mental model that exposes the core of
+optimizing GPU workloads.
+Our mental model goes as such: our GPU is composed of many SMs,
 each of which has many \textbf{CUDA Cores} that perform arithmetic operations.
-The CUDA Cores execute the same instruction in parallel on different data. Our
-GPU also has its own memory hierarchy, independent of the the CPU's memory
-hierarchy. At the bottom, we have \textbf{Device Memory} (DRAM), which all SMs
-have access to. Because of this, DRAM is also known as \textbf{Global Memory}.
-Within each SM, we have a \textbf{L1 Cache}, which is shared amongst the CUDA
-Cores. Because of this, we also refer to this cache as \textbf{Shared Memory} (SMEM).
-The CUDA Cores of one SM can not access the L1 Cache of another SM. Unlike the
-L1 Cache of a CPU, we have programmatic access to this L1 Cache. SMEM is roughly
-an order of magnitude faster than DRAM, so efficient utilization of this
-cache is crucial for performance.
+The CUDA Cores execute the same instruction in parallel on different data. Ie. they
+exhibit \textbf{data-parallelism}.
+Our GPU also has its own memory hierarchy. At the bottom, we have
+\textbf{Device Memory} (DRAM), which all SMs have access to. Because of this,
+DRAM is also known as \textbf{Global Memory}.
+Within each SM, we have a \textbf{programmable L1 Cache}, which is shared
+amongst the CUDA Cores. Because of this, we also refer to this cache as
+\textbf{Shared Memory} (SMEM). SMEM is roughly an order of magnitude faster than
+DRAM, so efficient utilization of this cache is crucial for performance.
 
 \subsection{The CUDA Programming Model and the Naive SGEMM Kernel}
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
