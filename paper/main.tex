@@ -3,10 +3,13 @@
 \usepackage{times}
 \usepackage{setspace}
 \usepackage{graphicx}
+\usepackage[noabbrev]{cleveref}
+\usepackage{siunitx}
 \graphicspath{{../assets/images/}}
 \doublespacing
 
 \geometry{top=1.0in, bottom=1.0in, left=1.0in, right=1.0in}
+\DeclareSIUnit{\flop}{FLOP}
 
 \begin{document}
 
@@ -191,7 +194,7 @@ likelihood of a cache hits.
   \label{fig:naive-block-sizes}
 \end{figure}
 
-\subsection{Tiled SGEMM Kernel}
+\subsection{Tiled SGEMM Kernel} \label{sec:tiled-kernel}
 Recall that we have programmatic access to the L1 Cache/SMEM. \textbf{Tiling}
 is an optimization where we partition the necessary data
 from $A$ and $B$ for each block into \emph{tiles} that we sequentially work on.
@@ -217,10 +220,31 @@ a $100\%$ cache hit rate.
 \end{figure}
 
 \subsection{Roofline Model}
-% TODO: introduce throughput as a performance metric much sooner if possible
-Introduce the ideal of hardware utilization, showing why latency isn't enough.
-Introduce throughput and arithmetic intensity. Intuitively explain how they
-are related and can help us reason about hardware performance.
+Before continuing to optimize our SGEMM kernel, we must first develop a more
+informative performance metric, and a sense of the hardware we are optimizing for.
+Up to this point, we have been discussing performance in terms of \textbf{latency}.
+However, this measure depends on the problem size, as shown in \cref{fig:naive-block-sizes,fig:tiled-kernel-steps-benchmark}.
+In this section, we will introduce the notion of \textbf{throughput} as a size-agnostic performance
+metric for kernels along with \textbf{arithmetic intensity} to characterize data usage.
+We also analyze the characteristics of our hardware, specifically the \textbf{peak throughput}
+and \textbf{DRAM bandwidth}, to guide kernel optimization decisions via the
+\textbf{Roofline Model}.
+
+Throughput is defined as the the useful work (floating point operations) done
+per unit time, and can be calculated using
+\begin{equation}
+  \label{eq:throughput-def}
+  \mathrm{Throughput} = \frac{\mathrm{FLOPs}}{\mathrm{time}}.
+\end{equation}
+For example, our basic tiled kernel defined in \cref{sec:tiled-kernel} took
+\qty{360}{\milli\second} for $n,m,k = 8192$. The total FLOPs done for this problem
+can be found using $n\times m \times 2k = 2(8192)^3 \approx \qty{1.10}{\tera\flop}$.
+Thus, our tiled kernel \emph{achieved} a throughput of $\qty{1.10}{\tera\flop} / \qty{360}{\milli\second} = \qty{3.05}{\tera\flop/\second}$.
+
+Our benchmarks were done on a RTX 3090, whose specifications are shown in ---.
+Thus, our tiled kernel only achieves $3.05 / 35.6 \approx 8.5\%$ of peak throughput.
+Notice that by using throughput as a performance measure, we are able to objectively
+compare the performance against the theoretical maximum of our hardware.
 
 \subsection{Final Block Tiled Kernel}
 Show how general block tiling can be used to increase arithmetic intensity.
