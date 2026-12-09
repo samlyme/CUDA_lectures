@@ -265,13 +265,27 @@ cache hits can reduce that traffic, and the estimates omit output traffic.
 
 \subsection{Final Block-Tiled Kernel}
 
-To reuse more data, each block computes a $BM\times BN$ output tile, loading
-$BM\times BK$ and $BK\times BN$ input tiles at each step. Each thread accumulates
-a $TM\times TN$ patch rather than a single output. The best tested configuration
-used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$, delivering about $4.4\times$ the
-throughput of the basic tiled kernel (\cref{tab:roofline-results}). Some configurations
-raised the estimated intensity but ran slower: the Roofline Model gives an upper
-bound, not a guarantee of higher throughput.
+The roofline model suggests that the tiled kernel can achieve higher throughput
+if it achieves higher arithmetic intensity. To accomplish this, we shift our
+focus away from the work of individual threads and towards the work of blocks.
+Generalizing the basic tiling optimization from \cref{sec:kernel-tiled}, we
+assign each block a $BM\times BN$ tile of the $M\times N$ output matrix $C$.
+For divisible dimensions, this results in $B=(M/BM)\times(N/BN)$ blocks.
+Each block traverses the $K$ dimension in $T=K/BK$ steps, loading a
+$BM\times BK$ tile from $A$ and a $BK\times BN$ tile from $B$ at each step.
+This arrangement lets us assign a $TM\times TN$ patch of output elements of $C$
+to each thread.
+
+The best tested configuration used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$.
+For SGEMM with $M=N=K=8192$, the kernel requests about \qty{68.7}{\giga\byte}
+of input data. With a total workload of \qty{1.10}{\tera\flop}, this gives an
+estimated arithmetic intensity of \qty{16.0}{\flop/\byte}. In the benchmark,
+it achieved \qty{13.48}{\tera\flop/\second}, about $4.4\times$ the throughput of
+the basic tiled kernel (\cref{tab:roofline-results}). The estimated intensity
+is still well below the hardware's ridge point of \qty{38}{\flop/\byte}.
+Some configurations pushed the estimated intensity closer to the ridge point
+but lowered the measured throughput. The Roofline Model gives an upper bound:
+increasing arithmetic intensity does not guarantee an increase in performance.
 
 \section{Conclusion}
 The linear layers at the heart of neural networks reduce largely to matrix
@@ -281,16 +295,6 @@ tiling, and thread coarsening to produce the final block-tiled kernel. We develo
 the Roofline Model to guide optimization decisions. However, we are far from achieving
 optimal hardware utilization. Other optimizations include double buffering,
 SMEM bank conflict resolution, and Tensor Core usage.
-
-The GPU's evolution from fixed-function graphics hardware to a programmable
-parallel processor reflected a demand for parallel computing beyond graphics.
-As neural networks moved from research into widely used services, a different
-need emerged: running the same kinds of operations at scale without spending
-as much energy on each prediction. Google's first Tensor Processing Unit (TPU)
-targeted this need by using a dedicated matrix multiplication unit for datacenter
-inference \cite{jouppi2017tpu}. On phones and laptops, accelerators such as Apple's Neural Engine
-address a different constraint: running models locally within a device's limited
-power budget \cite{apple2020m1}.
 
 \begin{thebibliography}{9}
   \setlength{\itemsep}{0pt}
@@ -326,16 +330,6 @@ power budget \cite{apple2020m1}.
   S. Williams, A. Waterman, and D. Patterson,
   ``\href{https://doi.org/10.1145/1498765.1498785}{Roofline: An Insightful Visual Performance Model for Multicore Architectures},''
   \emph{Communications of the ACM}, vol.~52, no.~4, pp.~65--76, 2009.
-
-  \bibitem{jouppi2017tpu}
-  N. P. Jouppi et al.,
-  ``\href{https://doi.org/10.1145/3079856.3080246}{In-Datacenter Performance Analysis of a Tensor Processing Unit},''
-  in \emph{Proceedings of the 44th Annual International Symposium on Computer Architecture}, pp.~1--12, 2017.
-
-  \bibitem{apple2020m1}
-  Apple,
-  ``\href{https://www.apple.com/newsroom/2020/11/apple-unleashes-m1/}{Apple Unleashes M1},''
-  \emph{Apple Newsroom}, Nov.~10, 2020.
 
 \end{thebibliography}
 
