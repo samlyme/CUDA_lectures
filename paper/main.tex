@@ -359,13 +359,16 @@ optimizations reduced redundant DRAM traffic, increased arithmetic intensity,
 and raised throughput, while the Roofline Model helped explain why data movement,
 not arithmetic alone, often limits performance.
 
-Although their success in AI can make GPUs appear highly specialized, they remain
-relatively general parallel processors capable of supporting graphics, simulation,
-and many other workloads; newer features such as Tensor Cores add specialization
-without abandoning that flexibility. Future work could compare this balance with
-more specialized architectures such as TPUs, NPUs, Etched's Sohu, and the Cerebras
-Wafer-Scale Engine, which may offer greater efficiency at the cost of narrower
-workload support and programmability.
+Despite their success in AI, GPUs remain general-purpose parallel processors.
+Tensor Cores accelerate matrix operations without sacrificing that flexibility,
+while purpose-built accelerators can specialize further. Google's TPUs are
+built around dense matrix multiplication, while the Cerebras Wafer-Scale Engine
+uses a wafer-sized chip to provide high on-chip memory bandwidth. Etched's Sohu
+narrows its focus further by targeting inference for transformers, the
+architecture behind most large language models. Our SGEMM results show how much
+performance can come from moving less data on a general-purpose GPU;
+purpose-built accelerators can go further by designing around the data movement
+of a narrower set of workloads.
 
 \section{References}
 
