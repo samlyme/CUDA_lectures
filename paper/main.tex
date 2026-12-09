@@ -3,6 +3,7 @@
 \usepackage{times}
 \usepackage{setspace}
 \usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
 \usepackage[noabbrev]{cleveref}
 \usepackage{siunitx}
 \graphicspath{{../assets/images/}}
@@ -118,18 +119,18 @@ for the latter \emph{should} also be well-equipped to tackle the former.
 
 Initially, GPUs were specialized with graphics primitives baked into the
 hardware, making general purpose computations like matrix multiplication difficult.
-Despite this, in 2004, Brook and Colleagues created a project that allows for running general
-programs on GPUs. Importantly, this project demonstrated that GPUs can outperform
-CPUs on linear algebra operations at scale. Furthermore, this project represents a demand
+Despite this, in 2004, Buck et al. introduced Brook for GPUs, a system for running
+general-purpose programs on GPUs \cite{buck2004brook}. The project demonstrated
+that GPUs can outperform CPUs on linear algebra operations at scale. Furthermore, this project represents a demand
 for general purpose parallel processing. This demand was one of the key factors
 that lead to the a complete redesign of GPU architecture. In 2006, NVIDIA released
 the G80 architecture, stripping out the graphics-specific chips in favor of a
 unified pool of \textbf{Streaming Multiprocessors} (SMs), which could perform general
-arithmetic operations in parallel. The following year, they released the
+arithmetic operations in parallel \cite{lindholm2008tesla}. The following year, they released the
 \textbf{Compute Unified Device Architecture} (CUDA) platform, exposing large
-scale parallel processing to developers. Since then, further iterations have
+scale parallel processing to developers \cite{nvidia-programming-history}. Since then, further iterations have
 shown a clear trend of prioritizing general parallel processing, and even
-AI-specific workloads, over strict graphics processing.
+AI-specific workloads, over strict graphics processing \cite{nvidia-volta}.
 
 Although these iterations have significant performance impacts, we will limit
 the scope of this discussion to focused mental model that exposes the core of
@@ -151,7 +152,7 @@ DRAM, so efficient utilization of this cache is crucial for performance.
   \includegraphics[width=.8\linewidth]{ArchCPUGPUcores.png}
   \caption{A simplified comparison of CPU and GPU architectures. Notice that
     each CPU core has a dedicated control unit, while one control unit is responsible
-  for many GPU Cores.}
+  for many GPU Cores. Source: NVIDIA's \emph{CUDA C++ Programming Guide} \cite{nvidia-cuda-guide}.}
   \label{fig:cpu-gpu-architecture}
 \end{figure}
 \begin{figure}[htbp]
@@ -179,7 +180,7 @@ kernel is launched. Threads are grouped into \textbf{blocks}, and blocks are
 grouped into a \textbf{grid}. Thus, we configure the number of threads by
 defining a \textbf{block size} and a \textbf{grid size}. Each thread also receives
 a \textbf{block index} and \textbf{thread index}, which determines what portion
-of work it is responsible for.
+of work it is responsible for \cite{nvidia-cuda-guide}.
 
 Recall that the SGEMM operation performs essentially the same dot product operation
 on each of the output elements of $C$. So, we can naturally map one CUDA thread to
@@ -215,9 +216,9 @@ likelihood of a cache hits.
 \subsection{Tiled SGEMM Kernel} \label{sec:kernel-tiled}
 Recall that we have programmatic access to the L1 Cache/SMEM. \textbf{Tiling}
 is an optimization where we partition the necessary data
-from $A$ and $B$ for each block into \emph{tiles} that we sequentially work on.
-We explicitly load \emph{tile} from $A$ and $B$ into SMEM, then computing a
-partial sum, and lastly advancing to the next tile. This essentially guarantees
+from $A$ and $B$ for each block into \emph{tiles} that we work on sequentially
+\cite{boehm-cuda-mmm}. We explicitly load a tile from $A$ and $B$ into SMEM,
+compute a partial sum, and then advance to the next tile. This essentially guarantees
 a $100\%$ cache hit rate.
 \begin{figure}[htbp]
   \centering
@@ -249,7 +250,7 @@ metric. We introduce \textbf{achieved throughput} as an objective performance me
 kernels along with \textbf{arithmetic intensity} to characterize data usage.
 We also analyze key characteristics of our hardware, specifically the
 \textbf{peak throughput} and \textbf{DRAM bandwidth}, to guide optimization
-decisions via the \textbf{Roofline Model}.
+decisions via the \textbf{Roofline Model} \cite{williams2009roofline}.
 
 Throughput is defined as the floating point operations (FLOPs) done
 per unit time, and can be calculated using
@@ -365,10 +366,54 @@ As neural networks moved from research into widely used services, a different
 need emerged: running the same kinds of operations at scale without spending
 as much energy on each prediction. Google's first Tensor Processing Unit (TPU)
 targeted this need by using a dedicated matrix multiplication unit for datacenter
-inference. On phones and laptops, accelerators such as Apple's Neural Engine
+inference \cite{jouppi2017tpu}. On phones and laptops, accelerators such as Apple's Neural Engine
 address a different constraint: running models locally within a device's limited
-power budget.
+power budget \cite{apple2020m1}.
 
-\section{References}
+\begin{thebibliography}{9}
+
+\bibitem{buck2004brook}
+I. Buck et al.,
+``\href{https://graphics.stanford.edu/papers/brookgpu/brookgpu.pdf}{Brook for GPUs: Stream Computing on Graphics Hardware},''
+\emph{ACM Transactions on Graphics}, vol.~23, no.~3, pp.~777--786, 2004.
+
+\bibitem{lindholm2008tesla}
+E. Lindholm, J. Nickolls, S. Oberman, and J. Montrym,
+``\href{https://www.cs.cmu.edu/afs/cs/academic/class/15869-f11/www/readings/lindholm08_tesla.pdf}{NVIDIA Tesla: A Unified Graphics and Computing Architecture},''
+\emph{IEEE Micro}, vol.~28, no.~2, pp.~39--55, 2008.
+
+\bibitem{nvidia-programming-history}
+NVIDIA,
+``\href{https://developer.nvidia.com/blog/inside-the-programming-evolution-of-gpu-computing/}{Inside the Programming Evolution of GPU Computing},''
+\emph{NVIDIA Technical Blog}.
+
+\bibitem{nvidia-volta}
+NVIDIA,
+\emph{\href{https://images.nvidia.com/content/volta-architecture/pdf/volta-architecture-whitepaper.pdf}{NVIDIA Tesla V100 GPU Architecture}}, white paper, 2017.
+
+\bibitem{nvidia-cuda-guide}
+NVIDIA,
+\emph{\href{https://docs.nvidia.com/cuda/cuda-c-programming-guide/}{CUDA C++ Programming Guide}}.
+
+\bibitem{boehm-cuda-mmm}
+S. Boehm,
+``\href{https://siboehm.com/articles/22/CUDA-MMM}{How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: A Worklog},'' 2022.
+
+\bibitem{williams2009roofline}
+S. Williams, A. Waterman, and D. Patterson,
+``\href{https://doi.org/10.1145/1498765.1498785}{Roofline: An Insightful Visual Performance Model for Multicore Architectures},''
+\emph{Communications of the ACM}, vol.~52, no.~4, pp.~65--76, 2009.
+
+\bibitem{jouppi2017tpu}
+N. P. Jouppi et al.,
+``\href{https://doi.org/10.1145/3079856.3080246}{In-Datacenter Performance Analysis of a Tensor Processing Unit},''
+in \emph{Proceedings of the 44th Annual International Symposium on Computer Architecture}, pp.~1--12, 2017.
+
+\bibitem{apple2020m1}
+Apple,
+``\href{https://www.apple.com/newsroom/2020/11/apple-unleashes-m1/}{Apple Unleashes M1},''
+\emph{Apple Newsroom}, Nov.~10, 2020.
+
+\end{thebibliography}
 
 \end{document}
