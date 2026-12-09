@@ -100,7 +100,7 @@ shared memory, whereas hardware manages the cache \cite{nvidia-cuda-guide}.
     \centering
     \includegraphics[width=\linewidth]{ArchCPUGPUcores.png}
     \caption{CPU cores have dedicated control units; GPU cores share them.
-      Source: NVIDIA's \emph{CUDA C++ Programming Guide} \cite{nvidia-cuda-guide}.}
+    Source: NVIDIA's \emph{CUDA C++ Programming Guide} \cite{nvidia-cuda-guide}.}
     \label{fig:cpu-gpu-architecture}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.48\linewidth}
@@ -248,7 +248,7 @@ cache hits can reduce that traffic, and the estimates omit output traffic.
     \hline
   \end{tabular}
   \caption{Recorded SGEMM results for $M=N=K=8192$ from
-    \emph{assets/benchmark\_results/results.csv}. Shares use the \gpuModel{} FP32 peak as a reference.}
+  \emph{assets/benchmark\_results/results.csv}. Shares use the \gpuModel{} FP32 peak as a reference.}
   \label{tab:roofline-results}
 \end{table}
 
@@ -273,8 +273,9 @@ In the benchmark, it achieved \qty{17.75}{\tera\flop/\second}, about $5.9\times$
 the throughput of the basic tiled kernel. The estimated intensity remains below
 the \gpuModel{} ridge point of \qty{38}{\flop/\byte}.
 Some configurations pushed the estimated intensity closer to the ridge point
-but lowered the measured throughput. The Roofline Model gives an upper bound:
-increasing arithmetic intensity does not guarantee an increase in performance.
+but lowered the measured throughput. This highlights the fact that the Roofline Model
+only gives an upper bound. Increasing arithmetic intensity does not guarantee an
+increase in throughput.
 
 \section{Conclusion}
 The linear layers at the heart of neural networks reduce largely to matrix
