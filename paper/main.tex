@@ -157,8 +157,9 @@ not by itself guarantee lower latency.
 \textbf{Tiling} uses shared memory to reuse inputs across threads. We partition the data
 from $A$ and $B$ for each block into \emph{tiles} that we work on sequentially
 \cite{boehm-cuda-mmm}. We explicitly load a tile from $A$ and $B$ into SMEM,
-compute a partial sum, and then advance to the next tile. By explicitly using
-SMEM, we achieve a $20\%$ decrease in measured latency.
+compute a partial sum, and then advance to the next tile. In the block-shape
+benchmark shown in \cref{fig:tiled-kernel-steps-benchmark}, tiling reduced the
+latency of the $32\times32$ configuration by about $23\%$ at $M=N=K=8192$.
 
 \begin{figure}[!htb]
   \centering
@@ -225,10 +226,11 @@ For example, each step of the basic tiled kernel loads two $32\times32$ tiles
 of four-byte floats and performs about $2(32)^3$ FLOPs. Counting those input
 loads gives $2(32)^3/[2(32)^2\times4]=\qty{8}{\flop/\byte}$, for an estimated
 memory roof of $\qty{7.49}{\tera\flop/\second}$. With $M=N=K=8192$,
-the kernel performs about \qty{1.10}{\tera\flop} in \qty{360}{\milli\second},
-so it achieves about \qty{3.05}{\tera\flop/\second}.
+the kernel performs about \qty{1.10}{\tera\flop} in \qty{363.36}{\milli\second},
+so it achieves about \qty{3.03}{\tera\flop/\second}.
 
-\Cref{tab:roofline-results} compares the kernels on the same workload.
+\Cref{tab:roofline-results} compares the kernels using a separate set of runs
+from those plotted in \cref{fig:tiled-kernel-steps-benchmark}.
 The intensity estimates count requested input bytes, not measured DRAM traffic:
 cache hits can reduce that traffic, and the estimates omit output traffic.
 
@@ -240,13 +242,13 @@ cache hits can reduce that traffic, and the estimates omit output traffic.
     \hline
     Kernel & Est. FLOP/byte & Latency (ms) & Measured TFLOP/s & Share of peak \\
     \hline
-    Naive       &  0.25 & 3550 &  0.31 &  0.9\% \\
-    Basic tiled &  8.00 &  360 &  3.05 &  8.6\% \\
-    Block tiled & 16.00 & 81.6 & 13.48 & 37.9\% \\
+    Naive       &  0.25 & 3553.15 &  0.31 &  0.9\% \\
+    Basic tiled &  8.00 &  363.36 &  3.03 &  8.5\% \\
+    Block tiled & 32.00 &   61.93 & 17.75 & 49.9\% \\
     \hline
   \end{tabular}
-  \caption{SGEMM results on the \gpuModel{} for $M=N=K=8192$.
-    Latencies are inferred from the reported throughput.}
+  \caption{Recorded SGEMM results for $M=N=K=8192$ from
+    \emph{assets/benchmark\_results/results.csv}. Shares use the \gpuModel{} FP32 peak as a reference.}
   \label{tab:roofline-results}
 \end{table}
 
@@ -263,13 +265,13 @@ $BM\times BK$ tile from $A$ and a $BK\times BN$ tile from $B$ at each step.
 This arrangement lets us assign a $TM\times TN$ patch of output elements of $C$
 to each thread.
 
-The best tested configuration used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$.
-For SGEMM with $M=N=K=8192$, the kernel requests about \qty{68.7}{\giga\byte}
-of input data. With a total workload of \qty{1.10}{\tera\flop}, this gives an
-estimated arithmetic intensity of \qty{16.0}{\flop/\byte}. In the benchmark,
-it achieved \qty{13.48}{\tera\flop/\second}, about $4.4\times$ the throughput of
-the basic tiled kernel (\cref{tab:roofline-results}). The estimated intensity
-is still well below the hardware's ridge point of \qty{38}{\flop/\byte}.
+The block-tiled configuration in \cref{tab:roofline-results} used $BM=BN=128$,
+$BK=8$, and $TM=TN=8$. For SGEMM with $M=N=K=8192$, the kernel requests about
+\qty{34.4}{\giga\byte} of input data. With a total workload of \qty{1.10}{\tera\flop},
+this gives an estimated arithmetic intensity of \qty{32.0}{\flop/\byte}.
+In the benchmark, it achieved \qty{17.75}{\tera\flop/\second}, about $5.9\times$
+the throughput of the basic tiled kernel. The estimated intensity remains below
+the \gpuModel{} ridge point of \qty{38}{\flop/\byte}.
 Some configurations pushed the estimated intensity closer to the ridge point
 but lowered the measured throughput. The Roofline Model gives an upper bound:
 increasing arithmetic intensity does not guarantee an increase in performance.
