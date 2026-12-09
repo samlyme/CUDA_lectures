@@ -353,21 +353,14 @@ increase in performance.
 \section{Conclusion}
 The linear layers at the heart of neural networks reduce largely to matrix
 multiplication, allowing AI workloads to exploit the massive data parallelism of
-GPUs. We began with a naive SGEMM kernel and improved it through block sizing,
-coalesced memory access, shared-memory tiling, and register reuse. These
-optimizations reduced redundant DRAM traffic, increased arithmetic intensity,
-and raised throughput, while the Roofline Model helped explain why data movement,
-not arithmetic alone, often limits performance.
+GPUs. We began with a naive SGEMM kernel and improved it through block size tuning,
+tiling, and thread coarsening to produce the final block-tiled kernel. We developed
+the Roofline Model to guide optimization decisions. However, we are far from achieving
+optimal hardware utilization. Other optimizations include double buffering,
+SMEM bank conflict resolution, and Tensor Core usage.
 
 Despite their success in AI, GPUs remain general-purpose parallel processors.
-Tensor Cores accelerate matrix operations without sacrificing that flexibility,
-while purpose-built accelerators can specialize further. Google's TPUs are
-built around dense matrix multiplication, while the Cerebras Wafer-Scale Engine
-uses a wafer-sized chip to provide high on-chip memory bandwidth. Etched's Sohu
-narrows its focus further by targeting inference for transformers, the
-architecture behind most large language models. Rather than converging on a
-single architecture, AI hardware may evolve into a growing family of chips
-shaped by the models they run and the distinct demands of training and inference.
+Hardware such as Google's TPUs further specialize into dense matrix operations.
 
 \section{References}
 
