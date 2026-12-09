@@ -22,15 +22,6 @@
 \newcommand{\dramBandwidthValue}{935.8}
 \newcommand{\peakThroughput}{\ensuremath{\peakThroughputValue\,\TFLOPS}}
 \newcommand{\dramBandwidth}{\ensuremath{\dramBandwidthValue\,\GBS}}
-\newcommand{\hardwareSpecifications}{
-  \begin{tabular}{l|rl}
-    \label{tab:hw-specs}
-    \gpuModel \\
-    \hline
-    Peak throughput & \peakThroughputValue & \TFLOPS\\
-    DRAM bandwidth & \dramBandwidthValue & \GBS\\
-  \end{tabular}
-}
 
 \begin{titlepage}
   \begin{center}
@@ -64,57 +55,20 @@
 
 \section{Introduction}
 
-\subsection{Machine Learning and Neural Networks}
-Problems like image recognition, speech transcription, and recently language
-modeling are impractical with traditional software. Instead, we have turned to
-\textbf{machine learning} to derive learned solutions from a large dataset.
-Rather than finding an explicit solution, we construct a function that
-maps data from the input space into a target distribution, and parameterize it
-with a set of \textbf{weights}. This function is also known as a \textbf{model}.
-We selectively tune the model's weights so that its output matches our dataset
-in a process called \textbf{training}. For example, a language model receives a
-sequence of \emph{words} as input, and outputs a probability distribution over
-the next possible word.
-
-\textbf{Neural networks} are the de facto method of constructing these models,
-and rely on the matrix multiplication operation. The \textbf{feed forward network}
-(FFN), is a common type of neural network, and is composed of many \textbf{layers}.
-A single layer is composed of a \textbf{linear transformation} and a \textbf{nonlinearity}.
-% TODO: fix this lol
-As it turns out, the linear transformations, which lies at the heart of neural
-networks, can be expressed as a matrix multiplication. Therefore, by optimizing
-the matrix multiplication operation, we also optimizing neural network execution.
+Neural networks learn weights from data to perform tasks such as image recognition
+and language modeling. A feed-forward layer applies a linear transformation followed
+by a nonlinearity. Applying the same transformation to a batch of inputs amounts to
+a matrix multiplication. This paper examines why GPUs suit that operation and how
+reusing data improves the throughput of a CUDA kernel.
 
 \section{Main Content}
-% TODO: introduce SGEMM
 \subsection{The Matrix Multiplication Operation}
-Suppose we have two $n \times n$ matrices $A$, $B$ and we compute the
-matrix multiple $C = AB$. The resulting matrix $C$ is also $n \times n$.
-Notice that each element in $C$ requires $2n$ floating point operations.
-Since we have $n\times n$ output elements, which each require $2n$ operations,
-the overall time complexity of matrix multiplication is $\mathcal{O}(n^3)$
-where $n$ is the matrix size. This renders the multiplication of large matrices
-infeasible on CPUs. However, the algorithm behind matrix multiplication
-is not particularly complex, as opposed to something like a graph traversal or
-sorting algorithm. There is no data-dependent control flow, and the iteration
-count is fixed and can be known ahead of time. CPUs devote much of their
-effort and chip area into minimizing latency on logically complex tasks via optimizations
-such as branch prediction and out of order execution, which have little effect on a
-``dumb'' task like matrix multiplication. Furthermore, the elements of $C$ can be
-computed independently from each other with a similar procedure. That is, they
-are \textbf{data parallel}, a property that CPUs fail to leverage.
-
-We will see that GPUs can effectively leverage both the simple control flow and
-the data parallelism of the matrix multiplication operation in order to execute it
-efficiently. To understand how, we must first analyze the task GPUs were initially
-designed for: graphics processing.  Graphics processing requires calculating the
-values for millions of pixels on a screen, a task that mostly requires some
-arithmetic operations. Furthermore, the value of each pixel is mostly independent
-from the values of other pixels on screen. Notice that graphics processing is
-difficult for the same reason matrix multiplication is difficult: the sheer
-volume of simple operations. This suggests that matrix multiplication and
-graphics rendering are in a similar class of problem, and that hardware designed
-for the latter \emph{should} also be well-equipped to tackle the former.
+For $C=AB$, an $M\times K$ matrix times a $K\times N$ matrix yields $MN$
+independent dot products of length $K$, or about $2MNK$ floating-point operations
+(FLOPs). We benchmark single-precision general matrix multiplication (SGEMM).
+Like computing pixel values in graphics, matrix multiplication repeats the same
+arithmetic across many outputs. This \textbf{data parallelism} lets a GPU compute
+many outputs at once.
 
 \subsection{The GPU}
 
@@ -238,117 +192,51 @@ SMEM, we achieve a $20\%$ decrease in measured latency.
 \end{figure}
 
 \subsection{Roofline Model}
-% TODO: place this to the right of the paragraph to save space
-% \hardwareSpecifications
-% Improve this.
-Before continuing to optimize our SGEMM kernel, we must first develop a more
-informative performance metric and a tighter optimization target.
-Up to this point, we have been discussing performance in terms of \textbf{latency}.
-For reasons we will discuss, \textbf{throughput} is a more informative
-metric. We introduce \textbf{achieved throughput} as an objective performance metric for
-kernels along with \textbf{arithmetic intensity} to characterize data usage.
-We also analyze key characteristics of our hardware, specifically the
-\textbf{peak throughput} and \textbf{DRAM bandwidth}, to guide optimization
-decisions via the \textbf{Roofline Model} \cite{williams2009roofline}.
+Achieved throughput is the work in FLOPs divided by the measured runtime.
+The \textbf{Roofline Model} bounds throughput by the smaller of peak compute
+throughput and the \textbf{memory roof}: DRAM bandwidth times arithmetic
+intensity (FLOPs per byte transferred from DRAM) \cite{williams2009roofline}.
+For the \gpuModel, the two limits meet at the \textbf{ridge point}:
+$\peakThroughput / \dramBandwidth \approx \qty{38}{\flop/\byte}$.
+Below it, the model is bandwidth-limited; above it, the compute peak sets the roof.
 
-Throughput is defined as the floating point operations (FLOPs) done
-per unit time, and can be calculated using
-\begin{equation}
-  \label{eq:throughput-def}
-  \mathrm{Throughput} = \frac{\mathrm{FLOPs}}{\mathrm{time}}.
-\end{equation}
-A key characteristic of our device its \textbf{peak throughput}.
-Our device's peak throughput is simply the maximum number of FLOPs its CUDA Cores
-can perform per second. On real workloads like SGEMM, we rarely achieve our hardware's
-peak throughput. Instead, we measure the \textbf{achieved throughput} of our kernels.
-The ratio between the achieved throughput and the peak throughput is the
-\textbf{hardware utilization}.  By using throughput as a performance metric, we
-are able to objectively compare our kernel's performance against the theoretical maximum
-of our hardware. Furthermore, we can reframe our optimization goal as
-\emph{maximizing hardware utilization}.
+For example, each step of the basic tiled kernel loads two $32\times32$ tiles
+of four-byte floats and performs about $2(32)^3$ FLOPs. Counting those input
+loads gives $2(32)^3/[2(32)^2\times4]=\qty{8}{\flop/\byte}$, for an estimated
+memory roof of $\qty{7.49}{\tera\flop/\second}$. With $M=N=K=8192$,
+the kernel performs about \qty{1.10}{\tera\flop} in \qty{360}{\milli\second},
+so it achieves about \qty{3.05}{\tera\flop/\second}.
 
-For example, our basic tiled kernel defined in \cref{sec:kernel-tiled} took
-\qty{360}{\milli\second} for SGEMM with $n,m,k = 8192$. The total FLOPs done for this problem
-can be found using $n\times m \times 2k = 2(8192)^3 \approx \qty{1.10}{\tera\flop}$.
-Thus, our tiled kernel \emph{achieved} a throughput of
-$\qty{1.10}{\tera\flop} / \qty{360}{\milli\second} = \qty{3.05}{\tera\flop/\second}$.
-Our tiled kernel only achieves $3.05 / 35.6 \approx 8.5\%$ hardware utilization.
-Similarly, we find the naive kernel achieved \qty{0.31}{\tera\flop} of throughput
-or $0.87\%$ hardware utilization.
+\Cref{tab:roofline-results} compares the kernels on the same workload.
+The intensity estimates count requested input bytes, not measured DRAM traffic:
+cache hits can reduce that traffic, and the estimates omit output traffic.
 
-The low hardware utilization can be explained by our device's \textbf{DRAM bandwidth}
-and the data access patterns of our kernel. DRAM bandwidth is the amount of data
-the device can move from DRAM to the compute cores per second. The data
-access patterns of our kernel can be summarized by the \textbf{arithmetic intensity},
-defined as the number of FLOPs performed per byte of data moved from DRAM.
-In order for the CUDA Cores to do work, we must first move the data from
-DRAM into the SMs. If the kernel does a small amount of work on said data,
-it will finish before the next batch of data arrives. Therefore, the achieved
-throughput will be constrained by the DRAM bandwidth, and we are \textbf{memory bound}.
-
-For example, let's compute and compare the arithmetic intensity of our naive and
-tiled kernels defined in \cref{sec:kernel-naive,sec:kernel-tiled} respectively.
-For SGEMM with $n,m,k=8192$, the total FLOPs is \qty{1.10}{\tera\flop}. The naive
-kernel assigns $n\times m$ threads, each which load $k$ floats
-from $A$ and $B$, so we request a total of
-$n\times m \times 2k \times \qty{4}{\byte} \approx \qty{4398}{\giga\byte}$ from DRAM,
-and our arithmetic intensity is
-$\qty{1.10}{\tera\flop} / \qty{4.398}{\tera\byte} \approx \qty{0.25}{\flop/\byte}$.
-The tiled kernel with a block size of $32$ assigns $\frac{n}{32} \times \frac{m}{32}$
-blocks, which each load $\frac{k}{32}$ tiles from $A$ and $B$, such that each
-tile is a $32 \times 32$ grid of floats, so we request a total of
-$\frac{m }{32} \times \frac{n }{32} \times \frac{2k}{32 } \times 32 \times 32 \times \qty{4}{\byte} = \qty{137.4}{\giga\byte}$,
-resulting in an arithmetic intensity of roughly \qty{8.0}{\flop/\byte}.
-
-Comparing the naive and tiled kernels, we find that an increasing arithmetic intensity
-increases throughput. When we are memory bound, decreasing the data moved and
-equivalently increasing arithmetic intensity tends to increase achieved throughput.
-This can be quantified by the \textbf{memory roof}, defined as the product of
-arithmetic intensity and DRAM bandwidth. Notice that this value has the units of
-throughput. This value is interpreted as the maximum throughput afforded by our
-DRAM bandwidth, given the arithmetic intensity of our kernel. For our tiled kernel,
-we find that our memory roof is
-$\qty{935.8}{\giga\byte} \times \qty{8.0}{\flop/\byte} \approx \qty{7.49}{\tera\flop/\second}$,
-much lower than the peak throughput of \qty{35.6}{\tera\flop/\second}. Therefore,
-without increasing arithmetic intensity, we will never achieve a throughput
-greater than \qty{7.49}{\tera\flop/\second}.
-
-Now suppose we had some hypothetical kernel that has an arithmetic intensity of
-\qty{16.0}{\flop/\second}. Our resulting memory roof would be roughly \qty{15.0}{\tera\flop/\second}.
-If we continue to increase arithmetic intensity, we will find that at \qty{38.0}{\flop/\second},
-our memory roof is roughly equal to our peak throughput of \qty{35.6}{\tera\flop/\second}.
-At this point, known as the \textbf{ridge point}, we become compute bound, since
-our data can finally keep up with the CUDA Cores. This results in the
-\textbf{roofline model}, which predicts the upper bound throughput of a kernel
-given its arithmetic intensity. Up to the ridge point, we are memory bound and
-increasing arithmetic intensity increases the upper bound of throughput. Past
-the ridge point, we are compute bound, and the upper bound of throughput will
-remain fixed at our device's peak throughput.
+\begin{table}[!htb]
+  \centering
+  \small
+  \setstretch{1}
+  \begin{tabular}{lrrr}
+    \hline
+    Kernel & Est. FLOP/byte & Measured TFLOP/s & Share of peak \\
+    \hline
+    Naive       &  0.25 &  0.31 &  0.9\% \\
+    Basic tiled &  8.00 &  3.05 &  8.6\% \\
+    Block tiled & 16.00 & 13.48 & 37.9\% \\
+    \hline
+  \end{tabular}
+  \caption{SGEMM results on the \gpuModel{} for $M=N=K=8192$.}
+  \label{tab:roofline-results}
+\end{table}
 
 \subsection{Final Block-Tiled Kernel}
 
-The roofline model suggests that the tiled kernel can achieve higher throughput
-if it achieves higher arithmetic intensity. To accomplish this, we shift our
-focus away from the work of individual threads and towards the work of blocks.
-Generalizing the basic tiling optimization from \cref{sec:kernel-tiled}, we
-assign blocks of size $BM\times BN$ to cover the $M\times N$ output matrix $C$.
-This results in a total of $B = (m/BM) \times (n/BN)$ blocks.
-Each block will load $T = k / BK$ tiles of size $BA =BM\times BK$ from $A$ and
-$BB = BK \times BN$ from $B$. This arrangement allows us assign a $TM \times TN$
-patch of output elements of $C$ to each thread.
-
-The best tested configuration used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$.
-For SGEMM with $n,m,k =8192$, this leads to a total of \qty{64}{\giga\byte} of
-data loaded from DRAM, and with a total workload of \qty{1.10}{\tera\flop/\second},
-we have an arithmetic intensity of roughly \qty{16.0}{\flop/\byte}.
-When benchmarking, it achieved \qty{13.48}{\tera\flop/\second},
-about $4.2\times$ the throughput of the basic tiled kernel.
-Notice that our arithmetic intensity is still far below the ridge point of
-\qty{38}{\flop/\byte} for our hardware. Varying the configuration parameters
-can push us towards the ridge point, however we actually observe adverse effects
-on our measured throughput. This highlights that the Roofline Model can only provide
-us with an upper bound. Increasing the arithmetic intensity does not guarantee an
-increase in performance.
+To reuse more data, each block computes a $BM\times BN$ output tile, loading
+$BM\times BK$ and $BK\times BN$ input tiles at each step. Each thread accumulates
+a $TM\times TN$ patch rather than a single output. The best tested configuration
+used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$, delivering about $4.4\times$ the
+throughput of the basic tiled kernel (\cref{tab:roofline-results}). Some configurations
+raised the estimated intensity but ran slower: the Roofline Model gives an upper
+bound, not a guarantee of higher throughput.
 
 \section{Conclusion}
 The linear layers at the heart of neural networks reduce largely to matrix
@@ -370,6 +258,7 @@ address a different constraint: running models locally within a device's limited
 power budget \cite{apple2020m1}.
 
 \begin{thebibliography}{9}
+  \setlength{\itemsep}{0.25\baselineskip}
 
   \bibitem{buck2004brook}
   I. Buck et al.,
