@@ -328,73 +328,27 @@ remain fixed at our device's peak throughput.
 \subsection{Final Block-Tiled Kernel}
 
 The roofline model suggests that the tiled kernel can achieve higher throughput
-if it achieves higher arithmetic intensity. To accomplish this,
-we generalize its single tile size into three parameters. Each block
-computes a $BM\times BN$ tile of $C$ and advances through the reduction dimension
-in steps of $BK$. During each step, the block cooperatively loads a
-$BM\times BK$ tile of $A$ and a $BK\times BN$ tile of $B$ into SMEM.
-As before, we calculate arithmetic intensity by dividing the $2MNK$ FLOPs
-performed by the bytes loaded from DRAM. The kernel launches
-$(M/BM)(N/BN)$ blocks, each of which loads $(K/BK)$ pairs of
-$BM\times BK$ and $BK\times BN$ tiles. Ignoring the final access to $C$, this
-gives
-\begin{equation}
-  \frac{2MNK}
-  {4(M/BM)(N/BN)(K/BK)(BM\,BK+BK\,BN)}
-  = \frac{BM\,BN}{2(BM+BN)}\ \mathrm{FLOP/byte}.
-\end{equation}
-Thus, larger output tiles increase arithmetic intensity by reusing each loaded
-value across more outputs.
-
-A direct one-thread-per-output mapping would require $BM\,BN$ threads and would
-quickly exceed CUDA's limit of 1024 threads per block. We instead apply
-\textbf{thread coarsening}: each thread computes a $TM\times TN$ rectangular
-\emph{micro-tile} of $C$, held as partial sums in registers. The block therefore
-needs only $(BM/TM)(BN/TN)$ threads. During each reduction step, one value read
-from the shared $A$ tile contributes to $TN$ outputs in the thread's micro-tile,
-and one value from the shared $B$ tile contributes to $TM$ outputs. Coarsening
-thus makes larger block tiles practical and increases reuse of data already in
-SMEM, rather than repeatedly fetching it from DRAM.
-
-\clearpage
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=.9\linewidth]{data_use_thread_coarsening.png}
-  \caption{Basic tiling (left) assigns one output element to each thread.
-    The final block-tiled kernel (right) cooperatively loads $BM\times BK$ and
-    $BK\times BN$ input tiles, while each thread accumulates a $TM\times TN$
-  output micro-tile.}
-  \label{fig:block-tiling-thread-coarsening}
-\end{figure}
+if it achieves higher arithmetic intensity. To accomplish this, we shift our
+focus away from the work of individual threads and towards the work of blocks.
+Generalizing the basic tiling optimization from \cref{sec:kernel-tiled}, we
+assign blocks of size $BM\times BN$ to cover the $M\times N$ output matrix $C$.
+This results in a total of $B = (m/BM) \times (n/BN)$ blocks.
+Each block will load $T = k / BK$ tiles of size $BA =BM\times BK$ from $A$ and
+$BB = BK \times BN$ from $B$. This arrangement allows us assign a $TM \times TN$
+patch of output elements of $C$ to each thread.
 
 The best tested configuration used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$.
-For an $8192\times8192$ multiplication, it achieved \qty{13.48}{\tera\flop/\second},
-about $4.2\times$ the throughput of the basic tiled kernel. This result also
-illustrates that arithmetic intensity is only an upper-bound tool: tile sizes
-cannot grow without limit because larger tiles consume more SMEM and registers,
-which can reduce the number of blocks that execute concurrently on an SM.
-
-\subsection{Other Optimizations}
-Memory coalescing: we have been implicitly doing that. ``Transpose'' x and y
-from the naive kernel as an experiment.
-
-Double Buffering: Loading and using memory asynchronously
-
-SMEM Bank conflicts: Similar idea to memory coalescing, but at the SMEM level.
-
-Occupancy: we ignored circumvented explicit occupancy optimization by just doing
-more experiments.
-
-Vectorized operations:
-
-Warp tiling: using a register cache from SMEM.
-
-Kernel Fusion: removing unnecessary DRAM accesses between operations.
-
-\subsection{Alternative Programming Models and DSLs}
-CUTLASS
-
-Triton
+For SGEMM with $n,m,k =8192$, this leads to a total of \qty{64}{\giga\byte} of
+data loaded from DRAM, and with a total workload of \qty{1.10}{\tera\flop/\second},
+we have an arithmetic intensity of roughly \qty{16.0}{\flop/\byte}.
+When benchmarking, it achieved \qty{13.48}{\tera\flop/\second},
+about $4.2\times$ the throughput of the basic tiled kernel.
+Notice that our arithmetic intensity is still far below the ridge point of
+\qty{38}{\flop/\byte} for our hardware. Varying the configuration parameters
+can push us towards the ridge point, however we actually observe adverse effects
+on our measured throughput. This highlights that the Roofline Model can only provide
+us with an upper bound. Increasing the arithmetic intensity does not guarantee an
+increase in performance.
 
 \section{Conclusion}
 We walked through a series of optimizations for the matrix multiplication
