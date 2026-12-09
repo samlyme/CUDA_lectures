@@ -351,19 +351,58 @@ us with an upper bound. Increasing the arithmetic intensity does not guarantee a
 increase in performance.
 
 \section{Conclusion}
-We walked through a series of optimizations for the matrix multiplication
-operation. We found that data movement is the actual bottleneck.
+Artificial intelligence is often discussed in terms of models, datasets, and
+algorithms, but its progress also depends on the systems that execute those
+algorithms. Neural networks transform large collections of data through repeated
+layers of numerical operations, and much of this computation ultimately reduces
+to matrix multiplication. Consequently, the practical speed and cost of modern
+AI depend not only on the mathematical structure of a model, but also on how
+well that structure maps onto the underlying hardware.
 
-Hardware continues to evolve (tensor cores, etc.)
+GPUs are effective for these workloads because matrix multiplication exposes the
+same kind of regular, data-parallel computation that originally motivated graphics
+hardware. However, parallel arithmetic alone is not enough. Our kernels showed
+that performance is frequently limited by moving operands through the memory
+hierarchy rather than by executing floating-point instructions. The naive SGEMM
+kernel assigned one output element to each thread, but repeatedly loaded the same
+input values from DRAM. Tiling improved data reuse by staging portions of the
+input matrices in shared memory. The final block-tiled kernel increased reuse
+further by assigning each thread a patch of output elements, raising arithmetic
+intensity and achieving substantially higher throughput. Along the way, block
+size, memory coalescing, cache behavior, shared-memory access, and register reuse
+all affected how closely the implementation approached the hardware's limits.
+The Roofline Model provided a useful way to connect these optimizations: they
+reduce data movement per operation and move the kernel away from the memory roof
+and toward the compute roof. At the same time, our results demonstrate that the
+model is an upper bound rather than a complete performance predictor, since
+occupancy, instruction scheduling, and other architectural constraints still
+matter.
 
-\subsection{Alternative Architectures}
-Further specializing into AI workloads, we get:
-\begin{enumerate}
-  \item TPUs
-  \item NPUs
-  \item Etched SOHU
-  \item Cerebras WSE
-\end{enumerate}
+\subsection{GPUs as General-Purpose AI Hardware}
+The prevalence of GPUs in machine learning can make them appear to be specialized
+AI processors. Features such as Tensor Cores increasingly accelerate the dense,
+low-precision matrix operations common in neural networks. In the broader design
+space, however, a GPU remains relatively general. Its programmable cores and
+memory hierarchy support graphics, scientific simulation, image processing,
+cryptography, and many other parallel workloads in addition to AI. This balance
+between specialization and programmability is a major reason GPUs have remained
+useful as models and algorithms change: specialized units accelerate common
+operations, while the surrounding general-purpose architecture handles the rest
+of the workload.
+
+\subsection{Future Discussion and Alternative Architectures}
+Future work could compare this balance with architectures designed more narrowly
+for machine learning. TPUs and NPUs emphasize tensor operations and dataflow,
+while systems such as Etched's Sohu and the Cerebras Wafer-Scale Engine explore
+more aggressive specialization or much larger on-chip compute and memory fabrics.
+These designs may improve efficiency by removing hardware that is unnecessary for
+their target workloads, but they also trade away some of the GPU's flexibility.
+A broader comparison should therefore consider not only peak throughput, but also
+memory movement, programmability, workload coverage, power efficiency, and the
+rate at which AI models evolve. The continuing development of both GPUs and AI
+accelerators suggests that the central systems question is not whether hardware
+should be general or specialized, but where each architecture should lie between
+those two extremes.
 
 \section{References}
 
