@@ -1,3 +1,6 @@
 [submodule "my_sgemm"]
 	path = my_sgemm
 	url = git@github.com:samlyme/my_sgemm.git
+[submodule "sgemm"]
+	path = sgemm
+	url = https://github.com/samlyme/sgemm

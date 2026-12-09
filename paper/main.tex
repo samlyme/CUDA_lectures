@@ -325,8 +325,53 @@ increasing arithmetic intensity increases the upper bound of throughput. Past
 the ridge point, we are compute bound, and the upper bound of throughput will
 remain fixed at our device's peak throughput.
 
-\subsection{Final Block Tiled Kernel}
-Show how general block tiling can be used to increase arithmetic intensity.
+\subsection{Final Block-Tiled Kernel}
+
+The roofline model suggests that the tiled kernel can achieve higher throughput
+if it performs more work for each value loaded from DRAM. To accomplish this,
+we generalize its single tile size into three parameters. Each thread block
+computes a $BM\times BN$ tile of $C$ and advances through the reduction dimension
+in steps of $BK$. During each step, the block cooperatively loads a
+$BM\times BK$ tile of $A$ and a $BK\times BN$ tile of $B$ into SMEM. Those
+values produce $2BM\,BN\,BK$ FLOPs while requiring only
+$BM\,BK+BK\,BN$ single-precision values from DRAM. Ignoring the final write to
+$C$, the arithmetic intensity is therefore
+\begin{equation}
+  \frac{2BM\,BN\,BK}{4(BM\,BK+BK\,BN)}
+  = \frac{BM\,BN}{2(BM+BN)}\ \mathrm{FLOP/byte}.
+\end{equation}
+Larger output tiles increase this intensity because every loaded row of $A$ is
+reused across more columns of $C$, while every loaded column of $B$ is reused
+across more rows.
+
+A direct one-thread-per-output mapping would require $BM\,BN$ threads and would
+quickly exceed CUDA's limit of 1024 threads per block. We instead apply
+\textbf{thread coarsening}: each thread computes a $TM\times TN$ rectangular
+\emph{micro-tile} of $C$, held as partial sums in registers. The block therefore
+needs only $(BM/TM)(BN/TN)$ threads. During each reduction step, one value read
+from the shared $A$ tile contributes to $TN$ outputs in the thread's micro-tile,
+and one value from the shared $B$ tile contributes to $TM$ outputs. Coarsening
+thus makes larger block tiles practical and increases reuse of data already in
+SMEM, rather than repeatedly fetching it from DRAM.
+
+\clearpage
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.9\linewidth]{data_use_thread_coarsening.png}
+  \caption{Basic tiling (left) assigns one output element to each thread.
+    The final block-tiled kernel (right) cooperatively loads $BM\times BK$ and
+    $BK\times BN$ input tiles, while each thread accumulates a $TM\times TN$
+  output micro-tile.}
+  \label{fig:block-tiling-thread-coarsening}
+\end{figure}
+
+The best tested configuration used $BM=BN=64$, $BK=8$, $TM=8$, and $TN=4$.
+For an $8192\times8192$ multiplication, it achieved \qty{13.48}{\tera\flop/\second},
+about $4.2\times$ the throughput of the basic tiled kernel. This result also
+illustrates that arithmetic intensity is only an upper-bound tool: tile sizes
+cannot grow without limit because larger tiles consume more SMEM and registers,
+which can reduce the number of blocks that execute concurrently on an SM.
+
 \subsection{Other Optimizations}
 Memory coalescing: we have been implicitly doing that. ``Transpose'' x and y
 from the naive kernel as an experiment.
