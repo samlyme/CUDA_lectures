@@ -359,8 +359,15 @@ the Roofline Model to guide optimization decisions. However, we are far from ach
 optimal hardware utilization. Other optimizations include double buffering,
 SMEM bank conflict resolution, and Tensor Core usage.
 
-Despite their success in AI, GPUs remain general-purpose parallel processors.
-Hardware such as Google's TPUs further specialize into dense matrix operations.
+The GPU's evolution from fixed-function graphics hardware to a programmable
+parallel processor reflected a demand for parallel computing beyond graphics.
+As neural networks moved from research into widely used services, a different
+need emerged: running the same kinds of operations at scale without spending
+as much energy on each prediction. Google's first Tensor Processing Unit (TPU)
+targeted this need by using a dedicated matrix multiplication unit for datacenter
+inference. On phones and laptops, accelerators such as Apple's Neural Engine
+address a different constraint: running models locally within a device's limited
+power budget.
 
 \section{References}
 
