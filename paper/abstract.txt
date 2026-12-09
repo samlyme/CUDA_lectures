@@ -1,9 +1,9 @@
-Modern machine learning and AI runs primarily on Graphics Processing Units (GPUs),
-hardware initially designed to render graphics for video games. We briefly
-discuss the history of GPU architecture, and the motivations behind some key innovations.
+Modern machine learning relies heavily on graphics processing units (GPUs),
+hardware originally designed for graphics rendering. We briefly discuss the
+history of GPU architecture and the demands that shaped it.
 Because neural networks rely heavily on matrix multiplication, efficient
 implementations of matrix multiplication are crucial in modern AI systems.
-We explore these implementations through the CUDA programming model,
-and introduce the roofline model to reason about computational efficiency and hardware utilization.
+We explore these implementations through the CUDA programming model and use
+the Roofline Model to compare measured throughput with the GPU's limits.
 We compare the throughput of three CUDA kernels and show how tiling and assigning
 more outputs to each thread improve performance.

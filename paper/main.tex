@@ -27,7 +27,7 @@
   \begin{center}
     \vspace*{1cm}
 
-    \textbf{The Systems behind modern AI}
+    \textbf{The Systems Behind Modern AI}
 
     \vspace{0.5cm}
     Why and How Hardware Designed for 3D Graphics Powers Modern AI
@@ -76,31 +76,23 @@ Initially, GPUs were specialized with graphics primitives baked into the
 hardware, making general purpose computations like matrix multiplication difficult.
 Despite this, in 2004, Buck et al. introduced Brook for GPUs, a system for running
 general-purpose programs on GPUs \cite{buck2004brook}. The project demonstrated
-that GPUs can outperform CPUs on linear algebra operations at scale. Furthermore, this project represents a demand
-for general purpose parallel processing. This demand was one of the key factors
-that lead to the a complete redesign of GPU architecture. In 2006, NVIDIA released
-the G80 architecture, stripping out the graphics-specific chips in favor of a
-unified pool of \textbf{Streaming Multiprocessors} (SMs), which could perform general
-arithmetic operations in parallel \cite{lindholm2008tesla}. The following year, they released the
-\textbf{Compute Unified Device Architecture} (CUDA) platform, exposing large
-scale parallel processing to developers \cite{nvidia-programming-history}. Since then, further iterations have
-shown a clear trend of prioritizing general parallel processing, and even
-AI-specific workloads, over strict graphics processing \cite{nvidia-volta}.
+that GPUs could accelerate some linear algebra operations. Brook reflected a
+broader interest in general-purpose parallel computing. In 2006, NVIDIA released
+the G80 architecture, which unified programmable shader stages on a pool of
+\textbf{Streaming Multiprocessors} (SMs) while retaining fixed-function graphics
+hardware \cite{lindholm2008tesla}. The following year, NVIDIA released the
+\textbf{Compute Unified Device Architecture} (CUDA) platform, giving developers
+access to large-scale parallel computing \cite{nvidia-programming-history}.
+Later architectures added hardware for AI workloads \cite{nvidia-volta}.
 
-Although these iterations have significant performance impacts, we will limit
-the scope of this discussion to focused mental model that exposes the core of
-optimizing GPU workloads.
-Our mental model goes as such: our GPU is composed of many SMs,
-each of which has many \textbf{CUDA Cores} that perform arithmetic operations.
-The CUDA Cores execute the same instruction in parallel on different data. Ie. they
-exhibit \textbf{data-parallelism}.
-Our GPU also has its own memory hierarchy. At the bottom, we have
-\textbf{Device Memory} (DRAM), which all SMs have access to. Because of this,
-DRAM is also known as \textbf{Global Memory}.
-Within each SM, we have a \textbf{programmable L1 Cache}, which is shared
-amongst the CUDA Cores. Because of this, we also refer to this cache as
-\textbf{Shared Memory} (SMEM). SMEM is roughly an order of magnitude faster than
-DRAM, so efficient utilization of this cache is crucial for performance.
+For our kernels, two parts of the GPU matter most: its arithmetic units and
+its memory hierarchy. Each SM contains multiple \textbf{CUDA cores} that can
+perform arithmetic in parallel. All SMs can access \textbf{global memory},
+which is backed by device DRAM. Each SM also provides \textbf{shared memory}
+(SMEM), a faster, programmer-managed store that threads in the same block can use
+to exchange or reuse data. Shared memory and the L1 cache share on-chip capacity
+on the RTX 3090, but they serve different roles: the kernel explicitly manages
+shared memory, whereas hardware manages the cache \cite{nvidia-cuda-guide}.
 
 \begin{figure}[htbp]
   \centering
@@ -125,24 +117,20 @@ Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
 GPU is known as the \textbf{device}. The host manages top level logic, such as
 resource and memory management, while the device is responsible for the useful
 numerical processing. We make use of the device by launching \textbf{CUDA kernels},
-which run in parallel on many \textbf{threads} on the device. One thread roughly
-maps to one CUDA Core.
-The number of threads the device allocates is configured by the host when the
-kernel is launched. Threads are grouped into \textbf{blocks}, and blocks are
-grouped into a \textbf{grid}. Thus, we configure the number of threads by
-defining a \textbf{block size} and a \textbf{grid size}. Each thread also receives
-a \textbf{block index} and \textbf{thread index}, which determines what portion
-of work it is responsible for \cite{nvidia-cuda-guide}.
+which run in parallel on many \textbf{threads}. Threads are grouped into
+\textbf{blocks}, and blocks form a \textbf{grid}. The host specifies the block
+and grid dimensions when it launches a kernel. Each thread uses its block and
+thread indices to identify its work. An SM schedules threads from a block in
+groups of 32 called \textbf{warps} \cite{nvidia-cuda-guide}.
 
 Recall that the SGEMM operation performs essentially the same dot product operation
 on each of the output elements of $C$. So, we can naturally map one CUDA thread to
 each output element. Each thread then iterates through the $K$ dimension to compute
-the corresponding dot product. % TODO: Refer to implementation
-Interestingly, varying the \textbf{block size} significantly impacts performance.
-Upon profiling, we see that increasing block size also increases L1 Cache hit rate.
-This is because \textbf{blocks are scheduled to SMs}, and nearby output elements
-require similar elements from $A$ and $B$. Thus, larger block sizes increase the
-likelihood of a cache hits.
+the corresponding dot product. Block shape affects both runtime and cache behavior.
+Among the shapes profiled in \cref{fig:naive-block-sizes}, larger blocks had higher
+L1 hit rates. Threads in the same block run on the same SM, and threads computing
+nearby outputs can reuse inputs from $A$ and $B$. A higher hit rate, however, does
+not by itself guarantee lower latency.
 
 \begin{figure}[!htb]
   \centering
@@ -166,8 +154,7 @@ likelihood of a cache hits.
 \end{figure}
 
 \subsection{Tiled SGEMM Kernel} \label{sec:kernel-tiled}
-Recall that we have programmatic access to the L1 Cache/SMEM. \textbf{Tiling}
-is an optimization where we partition the necessary data
+\textbf{Tiling} uses shared memory to reuse inputs across threads. We partition the data
 from $A$ and $B$ for each block into \emph{tiles} that we work on sequentially
 \cite{boehm-cuda-mmm}. We explicitly load a tile from $A$ and $B$ into SMEM,
 compute a partial sum, and then advance to the next tile. By explicitly using
@@ -212,14 +199,13 @@ A key characteristic of our device is its \textbf{peak throughput}.
 Our device's peak throughput is simply the maximum number of FLOPs its CUDA Cores
 can perform per second. On real workloads like SGEMM, we rarely achieve our hardware's
 peak throughput. Instead, we measure the \textbf{achieved throughput} of our kernels.
-The ratio between the achieved throughput and the peak throughput is the
-\textbf{hardware utilization}. By using throughput as a performance metric, we
-are able to objectively compare our kernel's performance against the theoretical maximum
-of our hardware. Furthermore, we can reframe our optimization goal as
-\emph{maximizing hardware utilization}.
+Dividing achieved throughput by peak throughput gives the kernel's
+\textbf{share of peak FP32 throughput}. This compares the measured rate with
+the GPU's theoretical compute limit; it does not measure how busy individual
+hardware units are.
 
-The low hardware utilization can be explained by our device's \textbf{DRAM bandwidth}
-and the data access patterns of our kernel. DRAM bandwidth is the amount of data
+One possible reason for low throughput is the combination of our device's
+\textbf{DRAM bandwidth} and the kernel's data access patterns. DRAM bandwidth is the amount of data
 the device can move from DRAM to the compute cores per second. The data
 access patterns of our kernel can be summarized by the \textbf{arithmetic intensity},
 defined as the number of FLOPs performed per byte of data moved from DRAM.
@@ -291,10 +277,10 @@ increasing arithmetic intensity does not guarantee an increase in performance.
 The linear layers at the heart of neural networks reduce largely to matrix
 multiplication, allowing AI workloads to exploit the massive data parallelism of
 GPUs. We began with a naive SGEMM kernel and improved it through block size tuning,
-tiling, and thread coarsening to produce the final block-tiled kernel. We developed
-the Roofline Model to guide optimization decisions. However, we are far from achieving
-optimal hardware utilization. Other optimizations include double buffering,
-SMEM bank conflict resolution, and Tensor Core usage.
+tiling, and thread coarsening to produce the final block-tiled kernel. We used
+the Roofline Model to guide these optimizations, but the final kernel still falls
+short of peak FP32 throughput. Further optimizations could include double buffering,
+reducing shared-memory bank conflicts, and using Tensor Cores.
 
 \begin{thebibliography}{9}
   \setlength{\itemsep}{0pt}
