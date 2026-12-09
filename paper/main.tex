@@ -120,17 +120,15 @@ numerical processing. We make use of the device by launching \textbf{CUDA kernel
 which run in parallel on many \textbf{threads}. Threads are grouped into
 \textbf{blocks}, and blocks form a \textbf{grid}. The host specifies the block
 and grid dimensions when it launches a kernel. Each thread uses its block and
-thread indices to identify its work. An SM schedules threads from a block in
-groups of 32 called \textbf{warps} \cite{nvidia-cuda-guide}.
+thread indices to identify its work.
 
 Recall that the SGEMM operation performs essentially the same dot product operation
 on each of the output elements of $C$. So, we can naturally map one CUDA thread to
 each output element. Each thread then iterates through the $K$ dimension to compute
 the corresponding dot product. Block shape affects both runtime and cache behavior.
 Among the shapes profiled in \cref{fig:naive-block-sizes}, larger blocks had higher
-L1 hit rates. Threads in the same block run on the same SM, and threads computing
-nearby outputs can reuse inputs from $A$ and $B$. A higher hit rate, however, does
-not by itself guarantee lower latency.
+L1 hit rates. This is because threads in the same block run on the same SM, and
+threads computing nearby outputs can reuse inputs from $A$ and $B$.
 
 \begin{figure}[!htb]
   \centering
@@ -202,8 +200,7 @@ can perform per second. On real workloads like SGEMM, we rarely achieve our hard
 peak throughput. Instead, we measure the \textbf{achieved throughput} of our kernels.
 Dividing achieved throughput by peak throughput gives the kernel's
 \textbf{share of peak FP32 throughput}. This compares the measured rate with
-the GPU's theoretical compute limit; it does not measure how busy individual
-hardware units are.
+the GPU's theoretical compute limit.
 
 One possible reason for low throughput is the combination of our device's
 \textbf{DRAM bandwidth} and the kernel's data access patterns. DRAM bandwidth is the amount of data
@@ -220,7 +217,10 @@ throughput and the \textbf{memory roof}: DRAM bandwidth times arithmetic
 intensity.
 For the \gpuModel, the two limits meet at the \textbf{ridge point}:
 $\peakThroughput / \dramBandwidth \approx \qty{38}{\flop/\byte}$.
-Below it, the model is bandwidth-limited; above it, the compute peak sets the roof.
+Below the ridge point, the DRAM bandwidth can not keep up with the
+demand of the compute cores, and we are memory bound. Above the ridge point,
+the DRAM bandwidth can supply the compute cores with the data without leaving the
+cores idle, and we are compute bound.
 
 For example, each step of the basic tiled kernel loads two $32\times32$ tiles
 of four-byte floats and performs about $2(32)^3$ FLOPs. Counting those input
@@ -228,7 +228,6 @@ loads gives $2(32)^3/[2(32)^2\times4]=\qty{8}{\flop/\byte}$, for an estimated
 memory roof of $\qty{7.49}{\tera\flop/\second}$. With $M=N=K=8192$,
 the kernel performs about \qty{1.10}{\tera\flop} in \qty{363.36}{\milli\second},
 so it achieves about \qty{3.03}{\tera\flop/\second}.
-
 \Cref{tab:roofline-results} compares the kernels using a separate set of runs
 from those plotted in \cref{fig:tiled-kernel-steps-benchmark}.
 The intensity estimates count requested input bytes, not measured DRAM traffic:
