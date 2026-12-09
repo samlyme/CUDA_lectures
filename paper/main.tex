@@ -236,16 +236,17 @@ cache hits can reduce that traffic, and the estimates omit output traffic.
   \centering
   \small
   \setstretch{1}
-  \begin{tabular}{lrrr}
+  \begin{tabular}{lrrrr}
     \hline
-    Kernel & Est. FLOP/byte & Measured TFLOP/s & Share of peak \\
+    Kernel & Est. FLOP/byte & Latency (ms) & Measured TFLOP/s & Share of peak \\
     \hline
-    Naive       &  0.25 &  0.31 &  0.9\% \\
-    Basic tiled &  8.00 &  3.05 &  8.6\% \\
-    Block tiled & 16.00 & 13.48 & 37.9\% \\
+    Naive       &  0.25 & 3550 &  0.31 &  0.9\% \\
+    Basic tiled &  8.00 &  360 &  3.05 &  8.6\% \\
+    Block tiled & 16.00 & 81.6 & 13.48 & 37.9\% \\
     \hline
   \end{tabular}
-  \caption{SGEMM results on the \gpuModel{} for $M=N=K=8192$.}
+  \caption{SGEMM results on the \gpuModel{} for $M=N=K=8192$.
+    Latencies are inferred from the reported throughput.}
   \label{tab:roofline-results}
 \end{table}
 
