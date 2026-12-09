@@ -3,6 +3,7 @@
 \usepackage{times}
 \usepackage{setspace}
 \usepackage{graphicx}
+\usepackage[font={small,singlespacing}]{caption}
 \usepackage[hidelinks]{hyperref}
 \usepackage[noabbrev]{cleveref}
 \usepackage{siunitx}
@@ -149,24 +150,21 @@ DRAM, so efficient utilization of this cache is crucial for performance.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=.8\linewidth]{ArchCPUGPUcores.png}
-  \caption{A simplified comparison of CPU and GPU architectures. Notice that
-    each CPU core has a dedicated control unit, while one control unit is responsible
-  for many GPU Cores. Source: NVIDIA's \emph{CUDA C++ Programming Guide} \cite{nvidia-cuda-guide}.}
-  \label{fig:cpu-gpu-architecture}
-\end{figure}
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=.8\linewidth]{basic_gpu_model.png}
-  \caption{
-    A simplified diagram of GPU architecture and memory hierarchy. We
-    have many SMs, each with many CUDA Cores and a SMEM cache, and a large but slow
-    DRAM.
-  }
-  \label{fig:gpu-architecture}
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{ArchCPUGPUcores.png}
+    \caption{CPU cores have dedicated control units; GPU cores share them.
+      Source: NVIDIA's \emph{CUDA C++ Programming Guide} \cite{nvidia-cuda-guide}.}
+    \label{fig:cpu-gpu-architecture}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{basic_gpu_model.png}
+    \caption{Each SM contains CUDA cores and shared memory. The SMs share device DRAM.}
+    \label{fig:gpu-architecture}
+  \end{minipage}
 \end{figure}
 
-\pagebreak
 \subsection{The CUDA Programming Model and the Naive SGEMM Kernel}
 \label{sec:kernel-naive}
 Under the CUDA programming model, the CPU is known as the \textbf{host}, and the
@@ -192,9 +190,9 @@ This is because \textbf{blocks are scheduled to SMs}, and nearby output elements
 require similar elements from $A$ and $B$. Thus, larger block sizes increase the
 likelihood of a cache hits.
 
-\begin{figure}[hb]
+\begin{figure}[!htb]
   \centering
-  \begin{minipage}[c]{0.52\linewidth}
+  \begin{minipage}[c]{0.46\linewidth}
     \centering
     \includegraphics[width=\linewidth]{generated/naive_variant_latency.png}
   \end{minipage}\hfill
@@ -220,16 +218,16 @@ from $A$ and $B$ for each block into \emph{tiles} that we work on sequentially
 \cite{boehm-cuda-mmm}. We explicitly load a tile from $A$ and $B$ into SMEM,
 compute a partial sum, and then advance to the next tile. This essentially guarantees
 a $100\%$ cache hit rate.
-\begin{figure}[htbp]
+\begin{figure}[!htb]
   \centering
-  \begin{minipage}[c]{0.54\linewidth}
+  \begin{minipage}[c]{0.46\linewidth}
     \centering
     \includegraphics[width=0.48\linewidth]{tiled_steps/0_load_smem.png}\hfill
     \includegraphics[width=0.48\linewidth]{tiled_steps/0_partial_sum.png}\\[0.5em]
     \includegraphics[width=0.48\linewidth]{tiled_steps/0_advance_tile.png}\hfill
     \includegraphics[width=0.48\linewidth]{tiled_steps/2_repeat_0.png}
   \end{minipage}\hfill
-  \begin{minipage}[c]{0.42\linewidth}
+  \begin{minipage}[c]{0.40\linewidth}
     \centering
     \includegraphics[width=\linewidth]{generated/cpu_naive_tiled_latency.png}
   \end{minipage}
