@@ -192,10 +192,45 @@ SMEM, we achieve a $20\%$ decrease in measured latency.
 \end{figure}
 
 \subsection{Roofline Model}
-Achieved throughput is the work in FLOPs divided by the measured runtime.
-The \textbf{Roofline Model} bounds throughput by the smaller of peak compute
+Before continuing to optimize our SGEMM kernel, we must first develop a more
+informative performance metric and a tighter optimization target.
+Up to this point, we have been discussing performance in terms of \textbf{latency}.
+For reasons we will discuss, \textbf{throughput} is a more informative
+metric. We introduce \textbf{achieved throughput} as an objective performance metric for
+kernels along with \textbf{arithmetic intensity} to characterize data usage.
+We also analyze key characteristics of our hardware, specifically the
+\textbf{peak throughput} and \textbf{DRAM bandwidth}, to guide optimization
+decisions via the \textbf{Roofline Model} \cite{williams2009roofline}.
+
+Throughput is defined as the floating point operations (FLOPs) done
+per unit time, and can be calculated using
+\begin{equation}
+  \label{eq:throughput-def}
+  \mathrm{Throughput} = \frac{\mathrm{FLOPs}}{\mathrm{time}}.
+\end{equation}
+A key characteristic of our device is its \textbf{peak throughput}.
+Our device's peak throughput is simply the maximum number of FLOPs its CUDA Cores
+can perform per second. On real workloads like SGEMM, we rarely achieve our hardware's
+peak throughput. Instead, we measure the \textbf{achieved throughput} of our kernels.
+The ratio between the achieved throughput and the peak throughput is the
+\textbf{hardware utilization}. By using throughput as a performance metric, we
+are able to objectively compare our kernel's performance against the theoretical maximum
+of our hardware. Furthermore, we can reframe our optimization goal as
+\emph{maximizing hardware utilization}.
+
+The low hardware utilization can be explained by our device's \textbf{DRAM bandwidth}
+and the data access patterns of our kernel. DRAM bandwidth is the amount of data
+the device can move from DRAM to the compute cores per second. The data
+access patterns of our kernel can be summarized by the \textbf{arithmetic intensity},
+defined as the number of FLOPs performed per byte of data moved from DRAM.
+In order for the CUDA Cores to do work, we must first move the data from
+DRAM into the SMs. If the kernel does a small amount of work on said data,
+it will finish before the next batch of data arrives. Therefore, the achieved
+throughput will be constrained by the DRAM bandwidth, and we are \textbf{memory bound}.
+
+The Roofline Model bounds throughput by the smaller of peak compute
 throughput and the \textbf{memory roof}: DRAM bandwidth times arithmetic
-intensity (FLOPs per byte transferred from DRAM) \cite{williams2009roofline}.
+intensity.
 For the \gpuModel, the two limits meet at the \textbf{ridge point}:
 $\peakThroughput / \dramBandwidth \approx \qty{38}{\flop/\byte}$.
 Below it, the model is bandwidth-limited; above it, the compute peak sets the roof.
