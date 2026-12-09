@@ -328,21 +328,23 @@ remain fixed at our device's peak throughput.
 \subsection{Final Block-Tiled Kernel}
 
 The roofline model suggests that the tiled kernel can achieve higher throughput
-if it performs more work for each value loaded from DRAM. To accomplish this,
-we generalize its single tile size into three parameters. Each thread block
+if it achieves higher arithmetic intensity. To accomplish this,
+we generalize its single tile size into three parameters. Each block
 computes a $BM\times BN$ tile of $C$ and advances through the reduction dimension
 in steps of $BK$. During each step, the block cooperatively loads a
-$BM\times BK$ tile of $A$ and a $BK\times BN$ tile of $B$ into SMEM. Those
-values produce $2BM\,BN\,BK$ FLOPs while requiring only
-$BM\,BK+BK\,BN$ single-precision values from DRAM. Ignoring the final write to
-$C$, the arithmetic intensity is therefore
+$BM\times BK$ tile of $A$ and a $BK\times BN$ tile of $B$ into SMEM.
+As before, we calculate arithmetic intensity by dividing the $2MNK$ FLOPs
+performed by the bytes loaded from DRAM. The kernel launches
+$(M/BM)(N/BN)$ blocks, each of which loads $(K/BK)$ pairs of
+$BM\times BK$ and $BK\times BN$ tiles. Ignoring the final access to $C$, this
+gives
 \begin{equation}
-  \frac{2BM\,BN\,BK}{4(BM\,BK+BK\,BN)}
+  \frac{2MNK}
+  {4(M/BM)(N/BN)(K/BK)(BM\,BK+BK\,BN)}
   = \frac{BM\,BN}{2(BM+BN)}\ \mathrm{FLOP/byte}.
 \end{equation}
-Larger output tiles increase this intensity because every loaded row of $A$ is
-reused across more columns of $C$, while every loaded column of $B$ is reused
-across more rows.
+Thus, larger output tiles increase arithmetic intensity by reusing each loaded
+value across more outputs.
 
 A direct one-thread-per-output mapping would require $BM\,BN$ threads and would
 quickly exceed CUDA's limit of 1024 threads per block. We instead apply
